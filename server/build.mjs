@@ -35,25 +35,9 @@ const zodLocaleStub = {
   },
 };
 
-// why: the MCP SDK only calls this converter for Zod v3 schemas, and every tool schema here is Zod v4.
-const zodToJsonSchemaStub = {
-  name: "zod-to-json-schema-stub",
-  setup(context) {
-    context.onResolve({ filter: /^zod-to-json-schema$/ }, () => ({
-      path: "zod-to-json-schema",
-      namespace: "zod-to-json-schema-stub",
-    }));
-    context.onLoad({ filter: /.*/, namespace: "zod-to-json-schema-stub" }, () => ({
-      contents:
-        'export function zodToJsonSchema() { throw new Error("zod-to-json-schema is not bundled: this server registers only Zod v4 schemas."); }',
-      loader: "js",
-    }));
-  },
-};
-
 const buildResult = await build({
-  plugins: [zodLocaleStub, zodToJsonSchemaStub],
-  entryPoints: [path.join(root, "src/index.ts"), path.join(root, "src/monitor.ts")],
+  plugins: [zodLocaleStub],
+  entryPoints: [path.join(root, "src/index.ts")],
   absWorkingDir: root,
   outdir,
   bundle: true,
@@ -64,7 +48,9 @@ const buildResult = await build({
   entryNames: "[name]",
   chunkNames: "chunks/[name]-[hash]",
   sourcemap: false,
-  minify: true,
+  minifyWhitespace: false,
+  minifySyntax: false,
+  minifyIdentifiers: false,
   legalComments: "none",
   metafile: true,
   banner: {
@@ -216,16 +202,33 @@ function outputFiles(dir) {
   return files;
 }
 
-let tooLarge = false;
+const LINE_LIMIT = 1000;
+const FORBIDDEN = ["curl ", "wget ", "| sh", "| bash", "eval(", "new Function("];
+
+let failed = false;
 for (const file of outputFiles(outdir).sort()) {
+  const relative = path.relative(outdir, file);
   const bytes = statSync(file).size;
-  console.log(`${path.relative(outdir, file)} ${bytes} bytes`);
+  console.log(`${relative} ${bytes} bytes`);
   if (bytes >= SIZE_LIMIT) {
-    tooLarge = true;
+    console.error(`${relative} is ${bytes} bytes; the limit is ${SIZE_LIMIT}.`);
+    failed = true;
   }
+  const lines = readFileSync(file, "utf8").split("\n");
+  lines.forEach((line, index) => {
+    if (line.length > LINE_LIMIT) {
+      console.error(`${relative}:${index + 1} is ${line.length} characters; the limit is ${LINE_LIMIT}.`);
+      failed = true;
+    }
+    for (const needle of FORBIDDEN) {
+      if (line.includes(needle)) {
+        console.error(`${relative}:${index + 1} contains ${JSON.stringify(needle)}.`);
+        failed = true;
+      }
+    }
+  });
 }
 
-if (tooLarge) {
-  console.error(`Every file in dist/ must be smaller than ${SIZE_LIMIT} bytes.`);
+if (failed) {
   process.exit(1);
 }

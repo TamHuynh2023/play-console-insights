@@ -1,20 +1,28 @@
 import { createSign } from "node:crypto";
-import { readFile } from "node:fs/promises";
-import { z } from "zod";
 import { hintForStatus, PlayApiError } from "./http.js";
+
+const { z } = await import("zod");
 
 const DEFAULT_TOKEN_URI = "https://oauth2.googleapis.com/token";
 const JWT_BEARER_GRANT = "urn:ietf:params:oauth:grant-type:jwt-bearer";
 const TOKEN_LIFETIME_SECONDS = 3600;
 const EXPIRY_MARGIN_MS = 60_000;
+const INVALID_KEY_MESSAGE =
+  "The service account key in the plugin settings isn't valid JSON key content.";
 
 const serviceAccountSchema = z.object({
+  type: z.literal("service_account"),
   client_email: z.string().min(1),
   private_key: z.string().min(1),
   token_uri: z.string().min(1).optional(),
 });
 
-type ServiceAccount = z.infer<typeof serviceAccountSchema>;
+export type ServiceAccountKey = {
+  type: "service_account";
+  client_email: string;
+  private_key: string;
+  token_uri?: string;
+};
 
 type CachedToken = {
   token: string;
@@ -41,11 +49,37 @@ function numberField(value: unknown, key: string): number | null {
   return typeof field === "number" && Number.isFinite(field) ? field : null;
 }
 
+function invalidKeyError(): PlayApiError {
+  return new PlayApiError(401, INVALID_KEY_MESSAGE, hintForStatus(401));
+}
+
+export function parseServiceAccountKey(value: string): ServiceAccountKey {
+  const trimmed = value.trim();
+  const text = trimmed.startsWith("{")
+    ? trimmed
+    : Buffer.from(trimmed, "base64").toString("utf8").trim();
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text) as unknown;
+  } catch {
+    throw invalidKeyError();
+  }
+  const result = serviceAccountSchema.safeParse(parsed);
+  if (!result.success) {
+    throw invalidKeyError();
+  }
+  return result.data;
+}
+
 function encodeJwtSegment(value: string): string {
   return Buffer.from(value, "utf8").toString("base64url");
 }
 
-function signAssertion(account: ServiceAccount, scopes: string[], issuedAt: number): string {
+function signAssertion(
+  account: ServiceAccountKey,
+  scopes: string[],
+  issuedAt: number,
+): string {
   const header = encodeJwtSegment(JSON.stringify({ alg: "RS256", typ: "JWT" }));
   const claims = encodeJwtSegment(
     JSON.stringify({
@@ -72,21 +106,20 @@ async function readJson(response: Response): Promise<unknown> {
 }
 
 export class ServiceAccountTokenSource {
-  private readonly keyFile: string;
+  private readonly account: ServiceAccountKey;
   private readonly scopes: string[];
   private readonly fetchImpl: typeof fetch;
   private readonly now: () => number;
-  private key: Promise<ServiceAccount> | null = null;
   private cached: CachedToken | null = null;
   private inflight: Promise<string> | null = null;
 
   constructor(
-    keyFile: string,
+    account: ServiceAccountKey,
     scopes: string[],
     fetchImpl: typeof fetch = fetch,
     now: () => number = () => Date.now(),
   ) {
-    this.keyFile = keyFile;
+    this.account = account;
     this.scopes = [...scopes];
     this.fetchImpl = fetchImpl;
     this.now = now;
@@ -111,41 +144,12 @@ export class ServiceAccountTokenSource {
     }
   }
 
-  private loadKey(): Promise<ServiceAccount> {
-    if (this.key === null) {
-      this.key = this.readKey();
-    }
-    return this.key;
-  }
-
-  private async readKey(): Promise<ServiceAccount> {
-    let text: string;
-    try {
-      text = await readFile(this.keyFile, "utf8");
-    } catch {
-      throw this.invalidKey(`Could not read the service account key file at ${this.keyFile}.`);
-    }
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(text) as unknown;
-    } catch {
-      throw this.invalidKey(`The service account key file at ${this.keyFile} is not valid JSON.`);
-    }
-    const result = serviceAccountSchema.safeParse(parsed);
-    if (!result.success) {
-      throw this.invalidKey(
-        `The service account key file at ${this.keyFile} is missing client_email or private_key.`,
-      );
-    }
-    return result.data;
-  }
-
-  private invalidKey(message: string): PlayApiError {
+  private invalidToken(message: string): PlayApiError {
     return new PlayApiError(401, message, hintForStatus(401));
   }
 
   private async fetchToken(): Promise<string> {
-    const account = await this.loadKey();
+    const account = this.account;
     const requestedAt = this.now();
     const assertion = signAssertion(account, this.scopes, Math.floor(requestedAt / 1000));
     const tokenUri = account.token_uri ?? DEFAULT_TOKEN_URI;
@@ -161,7 +165,7 @@ export class ServiceAccountTokenSource {
         }).toString(),
       });
     } catch {
-      throw this.invalidKey("Could not reach the Google token endpoint.");
+      throw this.invalidToken("Could not reach the Google token endpoint.");
     }
 
     const payload = await readJson(response);
@@ -171,14 +175,14 @@ export class ServiceAccountTokenSource {
       const message =
         description ?? error ?? `The Google token endpoint failed with HTTP ${response.status}.`;
       if (response.status === 400 || response.status === 401 || error === "invalid_grant") {
-        throw this.invalidKey(message);
+        throw this.invalidToken(message);
       }
       throw new PlayApiError(response.status, message, "Google token endpoint error.");
     }
 
     const accessToken = stringField(payload, "access_token");
     if (accessToken === null) {
-      throw this.invalidKey("The Google token endpoint returned no access token.");
+      throw this.invalidToken("The Google token endpoint returned no access token.");
     }
     const expiresIn = numberField(payload, "expires_in") ?? TOKEN_LIFETIME_SECONDS;
     this.cached = {

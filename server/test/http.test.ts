@@ -46,11 +46,19 @@ describe("FixtureClient", () => {
 });
 
 describe("createClient", () => {
-  it("prefers fixtures, then a key file, then gives a 401 hint", async () => {
+  const serviceAccountKey = JSON.stringify({
+    type: "service_account",
+    client_email: "svc@example.test",
+    private_key: "not-a-real-private-key",
+  });
+
+  it("prefers fixtures, then a service account key, then gives a 401 hint", async () => {
     const fromFixtures = createClient(loadConfig({ PCI_FIXTURES: fixturesDir }));
     expect(fromFixtures).toBeInstanceOf(FixtureClient);
 
-    const fromKey = createClient(loadConfig({ PCI_KEY_FILE: "/keys/key.json" }));
+    const fromKey = createClient(
+      loadConfig({ CLAUDE_PLUGIN_OPTION_SERVICE_ACCOUNT_KEY: serviceAccountKey }),
+    );
     expect(fromKey).toBeInstanceOf(AuthedClient);
 
     const unconfigured = createClient(loadConfig({}));
@@ -60,5 +68,18 @@ describe("createClient", () => {
       status: 401,
       hint: "No service account key configured. Run /play-console-insights:setup.",
     });
+  });
+
+  it("throws the parse error from every call when the key content is invalid", async () => {
+    const invalid = createClient(
+      loadConfig({ CLAUDE_PLUGIN_OPTION_SERVICE_ACCOUNT_KEY: "bm90IGEga2V5" }),
+    );
+    const request = { method: "GET" as const, url: "https://example.test/" };
+    await expect(invalid.request(request)).rejects.toMatchObject({
+      status: 401,
+      message: "The service account key in the plugin settings isn't valid JSON key content.",
+      hint: "The service account key is invalid or revoked. Run /play-console-insights:setup.",
+    });
+    await expect(invalid.requestBytes(request)).rejects.toMatchObject({ status: 401 });
   });
 });

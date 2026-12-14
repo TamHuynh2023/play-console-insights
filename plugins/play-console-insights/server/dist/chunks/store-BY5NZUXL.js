@@ -1,0 +1,129 @@
+// why: bundled CommonJS dependencies expect require, __dirname and __filename.
+import { createRequire as __playInsightsCreateRequire } from 'node:module';
+import { fileURLToPath as __playInsightsFileURLToPath } from 'node:url';
+import { dirname as __playInsightsDirname } from 'node:path';
+const require = __playInsightsCreateRequire(import.meta.url);
+const __filename = __playInsightsFileURLToPath(import.meta.url);
+const __dirname = __playInsightsDirname(__filename);
+import "./chunk-ULITBZ6W.js";
+
+// src/store.ts
+import { mkdirSync } from "node:fs";
+import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
+var SCHEMA = `
+CREATE TABLE IF NOT EXISTS points (
+  app TEXT NOT NULL, kpi TEXT NOT NULL, date TEXT NOT NULL,
+  dim TEXT NOT NULL DEFAULT '', dim_value TEXT NOT NULL DEFAULT '',
+  value REAL NOT NULL, currency TEXT,
+  PRIMARY KEY (app, kpi, date, dim, dim_value)
+);
+CREATE TABLE IF NOT EXISTS synced_objects (
+  bucket TEXT NOT NULL, name TEXT NOT NULL, updated TEXT NOT NULL,
+  PRIMARY KEY (bucket, name)
+);
+`;
+var Store = class {
+  db;
+  constructor(db) {
+    this.db = db;
+  }
+  close() {
+    this.db.close();
+  }
+  upsertPoints(points) {
+    if (points.length === 0) {
+      return;
+    }
+    const statement = this.db.prepare(
+      `INSERT INTO points (app, kpi, date, dim, dim_value, value, currency)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(app, kpi, date, dim, dim_value)
+       DO UPDATE SET value = excluded.value, currency = excluded.currency`
+    );
+    this.db.exec("BEGIN");
+    try {
+      for (const point of points) {
+        const entry = Object.entries(point.dims)[0];
+        const dim = entry?.[0] ?? "";
+        const dimValue = entry?.[1] ?? "";
+        statement.run(point.app, point.kpi, point.date, dim, dimValue, point.value, point.currency ?? null);
+      }
+      this.db.exec("COMMIT");
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+  readPoints(options) {
+    if (options.kpis.length === 0) {
+      return [];
+    }
+    const placeholders = options.kpis.map(() => "?").join(", ");
+    const dimClause = options.dim === void 0 ? "dim = ''" : "dim = ?";
+    const params = [
+      options.app,
+      ...options.kpis,
+      options.from,
+      options.to
+    ];
+    if (options.dim !== void 0) {
+      params.push(options.dim);
+    }
+    const rows = this.db.prepare(
+      `SELECT kpi, date, dim, dim_value, value, currency
+         FROM points
+         WHERE app = ? AND kpi IN (${placeholders}) AND date >= ? AND date <= ? AND ${dimClause}
+         ORDER BY kpi, date, dim_value`
+    ).all(...params);
+    return rows.map((row) => {
+      const dim = String(row.dim);
+      const point = {
+        kpi: String(row.kpi),
+        app: options.app,
+        date: String(row.date),
+        value: Number(row.value),
+        dims: dim === "" ? {} : { [dim]: String(row.dim_value) }
+      };
+      if (row.currency !== null && row.currency !== void 0) {
+        point.currency = String(row.currency);
+      }
+      return point;
+    });
+  }
+  isSynced(bucket, name, updated) {
+    const row = this.db.prepare("SELECT 1 AS found FROM synced_objects WHERE bucket = ? AND name = ? AND updated = ?").get(bucket, name, updated);
+    return row !== void 0;
+  }
+  markSynced(bucket, name, updated) {
+    this.db.prepare(
+      `INSERT INTO synced_objects (bucket, name, updated) VALUES (?, ?, ?)
+         ON CONFLICT(bucket, name) DO UPDATE SET updated = excluded.updated`
+    ).run(bucket, name, updated);
+  }
+  listApps() {
+    return this.db.prepare("SELECT DISTINCT app FROM points ORDER BY app").all().map((row) => String(row.app));
+  }
+  coverage(app) {
+    return this.db.prepare(
+      `SELECT kpi, MIN(date) AS from_date, MAX(date) AS to_date, COUNT(*) AS point_count
+         FROM points WHERE app = ? GROUP BY kpi ORDER BY kpi`
+    ).all(app).map((row) => ({
+      kpi: String(row.kpi),
+      from: String(row.from_date),
+      to: String(row.to_date),
+      points: Number(row.point_count)
+    }));
+  }
+};
+function openStore(dataDir) {
+  mkdirSync(dataDir, { recursive: true });
+  const db = new DatabaseSync(path.join(dataDir, "insights.db"));
+  db.exec("PRAGMA journal_mode = WAL");
+  db.exec(SCHEMA);
+  return new Store(db);
+}
+export {
+  Store,
+  openStore
+};

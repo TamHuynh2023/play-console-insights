@@ -4,7 +4,7 @@ description: Set up or troubleshoot Play Console Insights - create the Google Cl
 
 # Set up Play Console Insights
 
-Walk the user through connecting their own Google Play developer account. Start with a short overview of the whole path so they know what's ahead: (1) a Google Cloud service account with a JSON key, (2) the Google Play Developer Reporting API and the Google Play Android Developer API enabled, (3) the service account's email invited in Play Console > Users and permissions, (4) the key file path, and optionally the reports bucket, set in the plugin settings. Then go one step at a time, wait for the user to confirm each step that happens in their browser, and verify at the end with a real call. Never ask the user to paste a key's contents into the chat; only the path to the key file is needed, and it goes in the plugin settings.
+Walk the user through connecting their own Google Play developer account. Start with a short overview of the whole path so they know what's ahead: (1) a Google Cloud service account with a JSON key, (2) the Google Play Developer Reporting API and the Google Play Android Developer API enabled, (3) the service account's email invited in Play Console > Users and permissions, (4) the key's contents, and optionally the reports bucket, saved in the plugin settings. Then go one step at a time, wait for the user to confirm each step that happens in their browser, and verify at the end with a real call. Never ask the user to paste the key into the chat. The key goes only into the plugin's masked settings field, which Claude Code keeps in its credential store.
 
 ## 1. Check what already works
 
@@ -12,7 +12,7 @@ Call the `apps_list` tool.
 
 - It lists apps: the key works. Skip to step 6.
 - "No service account key configured": start at step 2.
-- 401: the key file is missing, invalid or revoked. Start at step 3 to make a new key.
+- 401: the key in the settings is not valid key content, or the key was revoked. Start at step 3 to make a new key.
 - 403: the key works but lacks access. Go to steps 4 and 5.
 
 Also check that Node.js 22.13 or later is installed by running `node --version`. If it is older or missing, tell the user to install the current LTS from nodejs.org first, because the plugin's server runs on Node.
@@ -25,7 +25,7 @@ In the Google Cloud console, the user picks an existing project or creates one, 
 
 1. In Google Cloud console > IAM & Admin > Service Accounts, create a service account, for example `play-insights-reader`. It needs no Google Cloud roles.
 2. Open it > Keys > Add key > Create new key > JSON. The browser downloads a `.json` file.
-3. The user moves that file somewhere private, such as `~/.config/play-console-insights/key.json`, and keeps it out of any git repository.
+3. The user keeps that file private and out of any git repository. They will paste its contents into the plugin settings in step 6, then can delete the download.
 
 ## 4. Enable the APIs
 
@@ -46,9 +46,9 @@ New permissions can take up to 24 hours to apply to the reports bucket.
 
 ## 6. Fill in the plugin settings
 
-In Claude Code, run `/config` (or open the plugin's settings) and set for Play Console Insights:
+In Claude Code, run `/plugin`, open Play Console Insights under installed plugins and choose Configure (or run `claude plugin configure play-console-insights@play-console-insights` in a terminal), and set:
 
-- **Service account key file**: the path from step 3.
+- **Service account key**: open the JSON file from step 3 in a text editor, copy all of it, and paste it into this masked field. Base64 of the file also works.
 - **Reports bucket**: in Play Console > Download reports > Statistics, choose "Copy Cloud Storage URI". The bucket id is the part after `gs://` and before the next `/`, for example `pubsite_prod_rev_01234567890987654321`.
 - **Default app package**: the package to use when none is named, such as `com.example.app`.
 - **Enable write actions**: leave off unless the user wants replies and rollout changes from Claude.

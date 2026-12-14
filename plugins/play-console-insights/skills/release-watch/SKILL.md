@@ -1,5 +1,5 @@
 ---
-description: Watch a Google Play release during a staged rollout - compare the new version's crash and ANR rates with the previous version, check new crash issues, and recommend whether to continue, hold, halt or complete the rollout. Use when the user just released a version, asks whether a rollout is safe, whether to increase the rollout percentage, or to keep an eye on a release.
+description: Check a Google Play release during a staged rollout - compare the new version's crash and ANR rates with the previous version, check new crash issues, and recommend whether to continue, hold, halt or complete the rollout. Use when the user just released a version, asks whether a rollout is safe, whether to increase the rollout percentage, or to keep an eye on a release.
 ---
 
 # Release watch
@@ -28,4 +28,4 @@ Only when the user asks, and only if write actions are enabled, call `rollout_up
 
 ## Keep watching
 
-When the recommendation is Continue or Hold, offer to keep watching. On yes, call `release_watch_set` with the new and previous version codes. In Claude Code, this skill starts the plugin's `rollout-watch` monitor, which checks the watched release hourly and reports here only when the new version crosses a threshold or gets more than 30% worse than the previous version. Call `release_watch_clear` when the rollout completes or the user stops watching. Where monitors don't run (claude.ai, Cowork, or `claude -p`), suggest `/loop 1h /play-console-insights:release-watch` instead.
+When the recommendation is Continue or Hold, offer to check again later: suggest `/loop 1h /play-console-insights:release-watch` in Claude Code, which re-runs this check every hour and reports each result.

@@ -41,7 +41,7 @@ claude plugin marketplace add TamHuynh2023/play-console-insights
 claude plugin install play-console-insights@play-console-insights
 ```
 
-To set the key while installing, add `--config service_account_key=/path/to/key.json`; otherwise run `/play-console-insights:setup` after install.
+Then run `/play-console-insights:setup`, which walks you through creating the key and pasting it into the plugin's masked settings field.
 
 It needs Node.js 22.13 or later on your machine. The plugin's MCP server runs locally, so it works in Claude Code and in Cowork sessions on your computer. It doesn't run in claude.ai chat in the browser.
 
@@ -52,11 +52,11 @@ Run `/play-console-insights:setup` and Claude walks you through it. In short:
 1. In Google Cloud, create a service account and download a JSON key.
 2. Enable the **Google Play Developer Reporting API** and the **Google Play Android Developer API** in that project.
 3. In Play Console > Users and permissions, invite the service account's email and grant it access to your apps. Read-only access to app information and bulk reports is enough for everything except revenue (financial data) and the optional write actions.
-4. In the plugin settings, set the path to the key file, your reports bucket id (from Play Console > Download reports > Copy Cloud Storage URI, such as `pubsite_prod_rev_01234567890987654321`), and optionally a default package.
+4. In the plugin settings, paste the key file's contents into the masked key field, and set your reports bucket id (from Play Console > Download reports > Copy Cloud Storage URI, such as `pubsite_prod_rev_01234567890987654321`), and optionally a default package.
 
 | Setting | Required | Purpose |
 | --- | --- | --- |
-| Service account key file | Yes, to see any data | Path to the JSON key. The file stays on your machine. Until it's set, every tool answers with the setup steps. |
+| Service account key | Yes, to see any data | The JSON key's contents, pasted into a masked field and kept in Claude Code's credential store. Until it's set, every tool answers with the setup steps. |
 | Reports bucket | No | Needed for installs, ratings history, store traffic and revenue |
 | Default app package | No | Used when you don't name an app |
 | Enable write actions | No, off by default | Allow review replies and rollout changes |
@@ -65,9 +65,9 @@ Run `/play-console-insights:setup` and Claude walks you through it. In short:
 
 With **Enable write actions** on, Claude can reply to a review and change a staged rollout (raise the percentage, halt, resume, complete). Claude Code asks you to confirm every write, showing exactly what will be sent, and the skills only act when you ask. Grant the service account the matching Play Console permissions only if you want this.
 
-## Rollout watch
+## Rollout checks
 
-In Claude Code, `/play-console-insights:release-watch` can keep an eye on a staged rollout: a background monitor checks the release hourly and tells you only when the new version's crash or ANR rate crosses a threshold or gets clearly worse than the previous version.
+`/play-console-insights:release-watch` compares a staged release with the previous version and recommends whether to continue, hold, halt or complete it. To keep checking, run it with `/loop 1h /play-console-insights:release-watch`.
 
 ## Data freshness and limits
 

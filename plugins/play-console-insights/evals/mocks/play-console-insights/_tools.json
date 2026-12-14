@@ -2,23 +2,21 @@
   "tools": [
     {
       "name": "apps_list",
-      "title": "List Play apps",
       "description": "List the Google Play apps the configured service account can access. Use it when you need a package name for another tool.",
       "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",
-        "properties": {}
+        "properties": {},
+        "additionalProperties": false
       },
       "annotations": {
         "readOnlyHint": true,
         "openWorldHint": true
       },
-      "execution": {
-        "taskSupport": "forbidden"
-      }
+      "title": "List Play apps"
     },
     {
       "name": "kpi_catalog",
-      "title": "KPI catalog",
       "description": "List the Android vitals and Play Console report KPIs this server can query, with units, dimensions and thresholds. Use it to find a KPI id or check which breakdowns a KPI supports.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
@@ -33,19 +31,17 @@
               "gcs_finance"
             ]
           }
-        }
+        },
+        "additionalProperties": false
       },
       "annotations": {
         "readOnlyHint": true,
         "openWorldHint": true
       },
-      "execution": {
-        "taskSupport": "forbidden"
-      }
+      "title": "KPI catalog"
     },
     {
       "name": "kpi_query",
-      "title": "Query Play KPIs",
       "description": "Query Android vitals and Play Console report KPIs for an app, with period comparison, threshold status and optional breakdowns. Use it to check stability, installs, ratings or revenue over a date range.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
@@ -123,20 +119,21 @@
           }
         },
         "required": [
-          "kpis"
-        ]
+          "kpis",
+          "granularity",
+          "compare",
+          "cohort"
+        ],
+        "additionalProperties": false
       },
       "annotations": {
         "readOnlyHint": true,
         "openWorldHint": true
       },
-      "execution": {
-        "taskSupport": "forbidden"
-      }
+      "title": "Query Play KPIs"
     },
     {
       "name": "reports_sync",
-      "title": "Sync monthly reports",
       "description": "Download Play Console monthly reports (installs, ratings, store performance, revenue) from Cloud Storage into the local cache. Use it before querying report KPIs when the local cache is empty.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
@@ -153,19 +150,20 @@
             "minimum": 1,
             "maximum": 24
           }
-        }
+        },
+        "required": [
+          "months"
+        ],
+        "additionalProperties": false
       },
       "annotations": {
         "readOnlyHint": true,
         "openWorldHint": true
       },
-      "execution": {
-        "taskSupport": "forbidden"
-      }
+      "title": "Sync monthly reports"
     },
     {
       "name": "vitals_anomalies",
-      "title": "Vitals anomalies",
       "description": "List Android vitals anomalies detected for an app. Use it to see spikes Google flagged in crash or ANR metrics.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
@@ -180,19 +178,17 @@
             "type": "string",
             "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "annotations": {
         "readOnlyHint": true,
         "openWorldHint": true
       },
-      "execution": {
-        "taskSupport": "forbidden"
-      }
+      "title": "Vitals anomalies"
     },
     {
       "name": "vitals_top_issues",
-      "title": "Top vitals issues",
       "description": "List the top error issues in Android vitals by affected users or report count. Use it to find the crashes and ANRs behind a stability change.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
@@ -236,19 +232,21 @@
             "minimum": 1,
             "maximum": 50
           }
-        }
+        },
+        "required": [
+          "orderBy",
+          "limit"
+        ],
+        "additionalProperties": false
       },
       "annotations": {
         "readOnlyHint": true,
         "openWorldHint": true
       },
-      "execution": {
-        "taskSupport": "forbidden"
-      }
+      "title": "Top vitals issues"
     },
     {
       "name": "reviews_list",
-      "title": "List reviews",
       "description": "List recent user reviews with stars, version, language and any developer reply. Use it to read what users say about a release or find reviews to answer.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
@@ -292,19 +290,20 @@
             "minimum": 1,
             "maximum": 100
           }
-        }
+        },
+        "required": [
+          "limit"
+        ],
+        "additionalProperties": false
       },
       "annotations": {
         "readOnlyHint": true,
         "openWorldHint": true
       },
-      "execution": {
-        "taskSupport": "forbidden"
-      }
+      "title": "List reviews"
     },
     {
       "name": "reviews_summary",
-      "title": "Summarize reviews",
       "description": "Summarize recent reviews with the star distribution, unanswered counts and top versions and languages. Use it to see the rating mix before reading individual reviews.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
@@ -314,19 +313,17 @@
             "description": "Android package name, such as com.example.app. Defaults to the plugin's default package.",
             "type": "string"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "annotations": {
         "readOnlyHint": true,
         "openWorldHint": true
       },
-      "execution": {
-        "taskSupport": "forbidden"
-      }
+      "title": "Summarize reviews"
     },
     {
       "name": "release_status",
-      "title": "Release status",
       "description": "Show every track with its releases, statuses, version codes and rollout percentages. Use it to check what is live or in a staged rollout.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
@@ -336,19 +333,17 @@
             "description": "Android package name, such as com.example.app. Defaults to the plugin's default package.",
             "type": "string"
           }
-        }
+        },
+        "additionalProperties": false
       },
       "annotations": {
         "readOnlyHint": true,
         "openWorldHint": true
       },
-      "execution": {
-        "taskSupport": "forbidden"
-      }
+      "title": "Release status"
     },
     {
       "name": "review_reply",
-      "title": "Reply to a review",
       "description": "Post or update the public developer reply to one review and return the posted reply. Use it only after the user approves the exact text and write actions are enabled.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
@@ -373,7 +368,8 @@
         "required": [
           "reviewId",
           "text"
-        ]
+        ],
+        "additionalProperties": false
       },
       "annotations": {
         "readOnlyHint": false,
@@ -381,13 +377,10 @@
         "idempotentHint": false,
         "openWorldHint": true
       },
-      "execution": {
-        "taskSupport": "forbidden"
-      }
+      "title": "Reply to a review"
     },
     {
       "name": "rollout_update",
-      "title": "Update a rollout",
       "description": "Change the user fraction, halt, resume or complete the active release on a track. Use it only when the user asks for the change and write actions are enabled.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
@@ -418,8 +411,10 @@
           }
         },
         "required": [
+          "track",
           "action"
-        ]
+        ],
+        "additionalProperties": false
       },
       "annotations": {
         "readOnlyHint": false,
@@ -427,62 +422,7 @@
         "idempotentHint": false,
         "openWorldHint": true
       },
-      "execution": {
-        "taskSupport": "forbidden"
-      }
-    },
-    {
-      "name": "release_watch_set",
-      "title": "Watch a release",
-      "description": "Save a release to watch in watch.json so the background monitor checks it hourly. Use it after asking the user to keep watching a rollout.",
-      "inputSchema": {
-        "$schema": "http://json-schema.org/draft-07/schema#",
-        "type": "object",
-        "properties": {
-          "app": {
-            "description": "Android package name, such as com.example.app. Defaults to the plugin's default package.",
-            "type": "string"
-          },
-          "versionCode": {
-            "description": "Version code of the release to watch, such as 1252. Required.",
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "previousVersionCode": {
-            "description": "Version code to compare against, usually the last stable release, such as 1250. Defaults to no comparison.",
-            "type": "integer",
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          }
-        },
-        "required": [
-          "versionCode"
-        ]
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "openWorldHint": true
-      },
-      "execution": {
-        "taskSupport": "forbidden"
-      }
-    },
-    {
-      "name": "release_watch_clear",
-      "title": "Clear the release watch",
-      "description": "Remove the saved release watch so the background monitor stops checking. Use it when a rollout completes or the user stops watching.",
-      "inputSchema": {
-        "type": "object",
-        "properties": {}
-      },
-      "annotations": {
-        "readOnlyHint": true,
-        "openWorldHint": true
-      },
-      "execution": {
-        "taskSupport": "forbidden"
-      }
+      "title": "Update a rollout"
     }
   ]
 }

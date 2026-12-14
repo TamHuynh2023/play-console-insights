@@ -1,6 +1,10 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { ServiceAccountTokenSource } from "./auth.js";
+import {
+  parseServiceAccountKey,
+  ServiceAccountTokenSource,
+  type ServiceAccountKey,
+} from "./auth.js";
 import type { Config } from "./config.js";
 
 export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
@@ -32,7 +36,7 @@ export class PlayApiError extends Error {
 export function hintForStatus(status: number): string {
   switch (status) {
     case 401:
-      return "The key file is invalid or revoked. Run /play-console-insights:setup.";
+      return "The service account key is invalid or revoked. Run /play-console-insights:setup.";
     case 403:
       return "This service account has no access to the app in Play Console (Users and permissions), or the API is not enabled in the Google Cloud project.";
     case 404:
@@ -81,8 +85,8 @@ function delay(ms: number): Promise<void> {
 export class AuthedClient implements GoogleClient {
   private readonly tokens: ServiceAccountTokenSource;
 
-  constructor(keyFile: string) {
-    this.tokens = new ServiceAccountTokenSource(keyFile, [
+  constructor(key: ServiceAccountKey) {
+    this.tokens = new ServiceAccountTokenSource(key, [
       "https://www.googleapis.com/auth/playdeveloperreporting",
       "https://www.googleapis.com/auth/androidpublisher",
       "https://www.googleapis.com/auth/devstorage.read_only",
@@ -275,12 +279,35 @@ class UnconfiguredClient implements GoogleClient {
   }
 }
 
+class FailingClient implements GoogleClient {
+  private readonly error: PlayApiError;
+
+  constructor(error: PlayApiError) {
+    this.error = error;
+  }
+
+  async request<T>(_req: GoogleRequest): Promise<T> {
+    throw this.error;
+  }
+
+  async requestBytes(_req: GoogleRequest): Promise<Uint8Array> {
+    throw this.error;
+  }
+}
+
 export function createClient(config: Config): GoogleClient {
   if (config.fixturesDir !== null) {
     return new FixtureClient(config.fixturesDir);
   }
-  if (config.keyFile !== null) {
-    return new AuthedClient(config.keyFile);
+  if (config.serviceAccountKey !== null) {
+    try {
+      return new AuthedClient(parseServiceAccountKey(config.serviceAccountKey));
+    } catch (error) {
+      if (error instanceof PlayApiError) {
+        return new FailingClient(error);
+      }
+      throw error;
+    }
   }
   return new UnconfiguredClient();
 }

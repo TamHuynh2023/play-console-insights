@@ -1,24 +1,14 @@
 import { homedir } from "node:os";
 import path from "node:path";
-import { z } from "zod";
 
 export type Config = {
-  keyFile: string | null;
+  serviceAccountKey: string | null;
   reportsBucket: string | null;
   defaultPackage: string | null;
   enableWrites: boolean;
   fixturesDir: string | null;
   dataDir: string | null;
 };
-
-const rawConfigSchema = z.object({
-  PCI_KEY_FILE: z.string().optional(),
-  PCI_GCS_BUCKET: z.string().optional(),
-  PCI_DEFAULT_PACKAGE: z.string().optional(),
-  PCI_ENABLE_WRITES: z.string().optional(),
-  PCI_FIXTURES: z.string().optional(),
-  PCI_DATA_DIR: z.string().optional(),
-});
 
 const unsubstituted = /^\$\{[^}]+\}$/;
 
@@ -34,22 +24,13 @@ function clean(value: string | undefined): string | null {
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv): Config {
-  const raw = rawConfigSchema.parse({
-    PCI_KEY_FILE: env.PCI_KEY_FILE,
-    PCI_GCS_BUCKET: env.PCI_GCS_BUCKET,
-    PCI_DEFAULT_PACKAGE: env.PCI_DEFAULT_PACKAGE,
-    PCI_ENABLE_WRITES: env.PCI_ENABLE_WRITES,
-    PCI_FIXTURES: env.PCI_FIXTURES,
-    PCI_DATA_DIR: env.PCI_DATA_DIR,
-  });
-
   return {
-    keyFile: clean(raw.PCI_KEY_FILE),
-    reportsBucket: clean(raw.PCI_GCS_BUCKET),
-    defaultPackage: clean(raw.PCI_DEFAULT_PACKAGE),
-    enableWrites: raw.PCI_ENABLE_WRITES === "true",
-    fixturesDir: clean(raw.PCI_FIXTURES),
-    dataDir: clean(raw.PCI_DATA_DIR),
+    serviceAccountKey: clean(env.CLAUDE_PLUGIN_OPTION_SERVICE_ACCOUNT_KEY),
+    reportsBucket: clean(env.CLAUDE_PLUGIN_OPTION_REPORTS_BUCKET),
+    defaultPackage: clean(env.CLAUDE_PLUGIN_OPTION_DEFAULT_PACKAGE),
+    enableWrites: env.CLAUDE_PLUGIN_OPTION_ENABLE_WRITE_TOOLS === "true",
+    fixturesDir: clean(env.PCI_FIXTURES),
+    dataDir: clean(env.CLAUDE_PLUGIN_DATA),
   };
 }
 

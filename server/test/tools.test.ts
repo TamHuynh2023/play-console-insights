@@ -1,58 +1,5 @@
-import { mkdtempSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { describe, expect, it } from "vitest";
-import { loadConfig } from "../src/config.js";
-import { FixtureClient } from "../src/http.js";
-import { createServer } from "../src/server.js";
-
-const fixturesDir = fileURLToPath(new URL("./fixtures", import.meta.url));
-
-type Harness = {
-  client: Client;
-  close: () => Promise<void>;
-};
-
-async function harness(env: Record<string, string> = {}): Promise<Harness> {
-  const dataDir = mkdtempSync(path.join(tmpdir(), "pci-tools-"));
-  const config = loadConfig({ PCI_FIXTURES: fixturesDir, PCI_DATA_DIR: dataDir, ...env });
-  const server = createServer({
-    config,
-    client: new FixtureClient(fixturesDir),
-    now: new Date("2026-12-14T12:00:00Z"),
-  });
-  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-  await server.connect(serverTransport);
-  const client = new Client({ name: "play-console-insights-test", version: "1.0.0" });
-  await client.connect(clientTransport);
-  return {
-    client,
-    close: async () => {
-      await client.close();
-      await server.close();
-      rmSync(dataDir, { recursive: true, force: true });
-    },
-  };
-}
-
-async function callTool(
-  client: Client,
-  name: string,
-  args: Record<string, unknown>,
-): Promise<CallToolResult> {
-  return (await client.callTool({ name, arguments: args })) as CallToolResult;
-}
-
-function textOf(result: CallToolResult): string {
-  return result.content
-    .filter((block): block is { type: "text"; text: string } => block.type === "text")
-    .map((block) => block.text)
-    .join("\n");
-}
+import { createHarness, textOf } from "./harness.js";
 
 type KpiQueryStructured = {
   app: string;
@@ -90,16 +37,14 @@ type SyncData = {
 
 describe("play-console-insights tools", () => {
   it("registers every tool with the right annotations", async () => {
-    const { client, close } = await harness();
+    const { listTools, close } = await createHarness();
     try {
-      const listing = await client.listTools();
-      expect(listing.tools.map((tool) => tool.name).sort()).toEqual([
+      const listing = await listTools();
+      expect(listing.map((tool) => tool.name).sort()).toEqual([
         "apps_list",
         "kpi_catalog",
         "kpi_query",
         "release_status",
-        "release_watch_clear",
-        "release_watch_set",
         "reports_sync",
         "review_reply",
         "reviews_list",
@@ -109,7 +54,7 @@ describe("play-console-insights tools", () => {
         "vitals_top_issues",
       ]);
       const writeTools = new Set(["review_reply", "rollout_update"]);
-      for (const tool of listing.tools) {
+      for (const tool of listing) {
         if (writeTools.has(tool.name)) {
           expect(tool.annotations).toMatchObject({
             readOnlyHint: false,
@@ -130,9 +75,9 @@ describe("play-console-insights tools", () => {
   });
 
   it("lists apps from fixtures", async () => {
-    const { client, close } = await harness();
+    const { callTool, close } = await createHarness();
     try {
-      const result = await callTool(client, "apps_list", {});
+      const result = await callTool("apps_list", {});
       expect(result.isError).toBeFalsy();
       expect(textOf(result)).toContain("com.example.app");
       const structured = result.structuredContent as {
@@ -147,9 +92,9 @@ describe("play-console-insights tools", () => {
   });
 
   it("shows user_perceived_crash_rate over_threshold for the default period", async () => {
-    const { client, close } = await harness();
+    const { callTool, close } = await createHarness();
     try {
-      const result = await callTool(client, "kpi_query", {
+      const result = await callTool("kpi_query", {
         app: "com.example.app",
         kpis: ["user_perceived_crash_rate"],
       });
@@ -170,9 +115,9 @@ describe("play-console-insights tools", () => {
   });
 
   it("clamps an explicit future to date and reports clampedTo", async () => {
-    const { client, close } = await harness();
+    const { callTool, close } = await createHarness();
     try {
-      const result = await callTool(client, "kpi_query", {
+      const result = await callTool("kpi_query", {
         app: "com.example.app",
         kpis: ["user_perceived_crash_rate"],
         from: "2026-12-05",
@@ -187,9 +132,9 @@ describe("play-console-insights tools", () => {
   });
 
   it("summarizes versionCode breakdown slices for a breakdown query", async () => {
-    const { client, close } = await harness();
+    const { callTool, close } = await createHarness();
     try {
-      const result = await callTool(client, "kpi_query", {
+      const result = await callTool("kpi_query", {
         app: "com.example.breakdown",
         kpis: ["user_perceived_crash_rate"],
         breakdown: "versionCode",
@@ -210,9 +155,9 @@ describe("play-console-insights tools", () => {
   });
 
   it("returns an error listing valid ids for an unknown KPI", async () => {
-    const { client, close } = await harness();
+    const { callTool, close } = await createHarness();
     try {
-      const result = await callTool(client, "kpi_query", {
+      const result = await callTool("kpi_query", {
         app: "com.example.app",
         kpis: ["not_a_kpi"],
       });
@@ -224,9 +169,9 @@ describe("play-console-insights tools", () => {
   });
 
   it("errors when no app is passed and no default package is set", async () => {
-    const { client, close } = await harness();
+    const { callTool, close } = await createHarness();
     try {
-      const result = await callTool(client, "kpi_query", {
+      const result = await callTool("kpi_query", {
         kpis: ["user_perceived_crash_rate"],
       });
       expect(result.isError).toBe(true);
@@ -237,9 +182,9 @@ describe("play-console-insights tools", () => {
   });
 
   it("rejects a KPI that does not support hourly granularity", async () => {
-    const { client, close } = await harness();
+    const { callTool, close } = await createHarness();
     try {
-      const result = await callTool(client, "kpi_query", {
+      const result = await callTool("kpi_query", {
         app: "com.example.app",
         kpis: ["slow_start_rate"],
         granularity: "hourly",
@@ -252,9 +197,9 @@ describe("play-console-insights tools", () => {
   });
 
   it("returns the three fixture error issues", async () => {
-    const { client, close } = await harness();
+    const { callTool, close } = await createHarness();
     try {
-      const result = await callTool(client, "vitals_top_issues", {
+      const result = await callTool("vitals_top_issues", {
         app: "com.example.app",
       });
       expect(result.isError).toBeFalsy();
@@ -274,9 +219,9 @@ describe("play-console-insights tools", () => {
   });
 
   it("returns the fixture anomaly with formatted text", async () => {
-    const { client, close } = await harness();
+    const { callTool, close } = await createHarness();
     try {
-      const result = await callTool(client, "vitals_anomalies", {
+      const result = await callTool("vitals_anomalies", {
         app: "com.example.app",
       });
       expect(result.isError).toBeFalsy();
@@ -295,9 +240,9 @@ describe("play-console-insights tools", () => {
   });
 
   it("shows the reports_sync hint when no bucket is configured", async () => {
-    const { client, close } = await harness();
+    const { callTool, close } = await createHarness();
     try {
-      const result = await callTool(client, "reports_sync", {});
+      const result = await callTool("reports_sync", {});
       expect(result.isError).toBe(true);
       expect(textOf(result)).toContain("Reports bucket");
     } finally {
@@ -306,9 +251,11 @@ describe("play-console-insights tools", () => {
   });
 
   it("asks for reports_sync when a report KPI has no stored points", async () => {
-    const { client, close } = await harness({ PCI_GCS_BUCKET: "pubsite_prod_rev_demo" });
+    const { callTool, close } = await createHarness({
+      CLAUDE_PLUGIN_OPTION_REPORTS_BUCKET: "pubsite_prod_rev_demo",
+    });
     try {
-      const result = await callTool(client, "kpi_query", {
+      const result = await callTool("kpi_query", {
         app: "com.example.app",
         kpis: ["daily_user_installs"],
       });
@@ -323,9 +270,11 @@ describe("play-console-insights tools", () => {
   });
 
   it("syncs reports and queries installs and revenue totals", async () => {
-    const { client, close } = await harness({ PCI_GCS_BUCKET: "pubsite_prod_rev_demo" });
+    const { callTool, close } = await createHarness({
+      CLAUDE_PLUGIN_OPTION_REPORTS_BUCKET: "pubsite_prod_rev_demo",
+    });
     try {
-      const sync = await callTool(client, "reports_sync", {
+      const sync = await callTool("reports_sync", {
         app: "com.example.app",
         months: 3,
       });
@@ -335,13 +284,13 @@ describe("play-console-insights tools", () => {
       expect(syncData.apps).toEqual(["com.example.app"]);
       expect(textOf(sync)).toContain("| App | KPI | From | To | Points |");
 
-      const second = await callTool(client, "reports_sync", {
+      const second = await callTool("reports_sync", {
         app: "com.example.app",
         months: 3,
       });
       expect((second.structuredContent as SyncData).skipped).toBe(9);
 
-      const installs = await callTool(client, "kpi_query", {
+      const installs = await callTool("kpi_query", {
         app: "com.example.app",
         kpis: ["daily_user_installs"],
         from: "2026-11-01",
@@ -352,7 +301,7 @@ describe("play-console-insights tools", () => {
       expect(installsData.kpis[0]?.summary.total).toBe(1871);
       expect(textOf(installs)).toContain("1,871");
 
-      const revenue = await callTool(client, "kpi_query", {
+      const revenue = await callTool("kpi_query", {
         app: "com.example.app",
         kpis: ["revenue_net"],
         from: "2026-11-01",
@@ -369,11 +318,13 @@ describe("play-console-insights tools", () => {
   });
 
   it("clamps each KPI to its own freshness instead of the stalest one", async () => {
-    const { client, close } = await harness({ PCI_GCS_BUCKET: "pubsite_prod_rev_demo" });
+    const { callTool, close } = await createHarness({
+      CLAUDE_PLUGIN_OPTION_REPORTS_BUCKET: "pubsite_prod_rev_demo",
+    });
     try {
-      await callTool(client, "reports_sync", { app: "com.example.app", months: 3 });
+      await callTool("reports_sync", { app: "com.example.app", months: 3 });
 
-      const result = await callTool(client, "kpi_query", {
+      const result = await callTool("kpi_query", {
         app: "com.example.app",
         kpis: ["daily_user_installs", "revenue_net"],
         to: "2026-12-10",
@@ -401,9 +352,9 @@ describe("play-console-insights tools", () => {
   });
 
   it("rejects a breakdown a KPI does not support", async () => {
-    const { client, close } = await harness();
+    const { callTool, close } = await createHarness();
     try {
-      const result = await callTool(client, "kpi_query", {
+      const result = await callTool("kpi_query", {
         app: "com.example.app",
         kpis: ["daily_user_installs"],
         breakdown: "versionCode",
@@ -416,9 +367,9 @@ describe("play-console-insights tools", () => {
   });
 
   it("lists report KPIs with their source and dimensions", async () => {
-    const { client, close } = await harness();
+    const { callTool, close } = await createHarness();
     try {
-      const result = await callTool(client, "kpi_catalog", { source: "gcs_finance" });
+      const result = await callTool("kpi_catalog", { source: "gcs_finance" });
       expect(result.isError).toBeFalsy();
       expect(textOf(result)).toContain("revenue_net");
       expect(textOf(result)).toContain("gcs_finance");

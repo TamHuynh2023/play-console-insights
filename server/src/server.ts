@@ -1,8 +1,3 @@
-import { chmodSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
-import path from "node:path";
-import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
-import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { z } from "zod";
 import {
   BREAKDOWN_DIMENSIONS,
   KPI_CATALOG,
@@ -14,7 +9,7 @@ import { resolveDataDir, type Config } from "./config.js";
 import { formatValue } from "./format.js";
 import { PlayApiError, type GoogleClient } from "./http.js";
 import { summarize, type KpiPoint, type KpiSummary } from "./kpi.js";
-import type { WatchFile } from "./monitor.js";
+import { ToolServer, type ToolResult } from "./mcp.js";
 import {
   getTracks,
   listReviews,
@@ -39,10 +34,7 @@ import {
 } from "./reporting.js";
 import type { Store } from "./store.js";
 
-// why: a dynamic import lets esbuild split the MCP SDK so no output file reaches the 256 KiB limit.
-const { McpServer: McpServerClass } = await import(
-  "@modelcontextprotocol/sdk/server/mcp.js"
-);
+const { z } = await import("zod");
 
 export type ServerDeps = {
   config: Config;
@@ -80,18 +72,18 @@ type KpiGroup = {
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
-function textResult(text: string, structuredContent?: Record<string, unknown>): CallToolResult {
+function textResult(text: string, structuredContent?: Record<string, unknown>): ToolResult {
   if (structuredContent === undefined) {
     return { content: [{ type: "text", text }] };
   }
   return { content: [{ type: "text", text }], structuredContent };
 }
 
-function errorResult(text: string): CallToolResult {
+function errorResult(text: string): ToolResult {
   return { isError: true, content: [{ type: "text", text }] };
 }
 
-async function guard(fn: () => Promise<CallToolResult>): Promise<CallToolResult> {
+async function guard(fn: () => Promise<ToolResult>): Promise<ToolResult> {
   try {
     return await fn();
   } catch (error) {
@@ -141,7 +133,7 @@ function missingReportMessage(
     `No stored data for ${def.id} for ${app} between ${from} and ${to}. Run reports_sync to download the Play Console monthly reports.`,
   ];
   if (bucket === null) {
-    lines.push("Set the Reports bucket in the plugin settings (PCI_GCS_BUCKET) first.");
+    lines.push("Set the Reports bucket in the plugin settings (CLAUDE_PLUGIN_OPTION_REPORTS_BUCKET) first.");
   }
   return lines.join(" ");
 }
@@ -541,12 +533,8 @@ function renderReleaseStatus(app: string, tracks: TrackInfo[]): string {
   return lines.join("\n");
 }
 
-function watchPath(config: Config): string {
-  return path.join(resolveDataDir(config), "watch.json");
-}
-
-export function createServer({ config, client, now }: ServerDeps): McpServer {
-  const server = new McpServerClass({ name: "play-console-insights", version: "0.1.0" });
+export function createServer({ config, client, now }: ServerDeps): ToolServer {
+  const server = new ToolServer({ name: "play-console-insights", version: "0.2.0" });
   const clock = typeof now === "function" ? now : () => now ?? new Date();
 
   server.registerTool(
@@ -555,6 +543,7 @@ export function createServer({ config, client, now }: ServerDeps): McpServer {
       title: "List Play apps",
       description:
         "List the Google Play apps the configured service account can access. Use it when you need a package name for another tool.",
+      inputSchema: z.object({}),
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
     async () =>
@@ -577,14 +566,14 @@ export function createServer({ config, client, now }: ServerDeps): McpServer {
       title: "KPI catalog",
       description:
         "List the Android vitals and Play Console report KPIs this server can query, with units, dimensions and thresholds. Use it to find a KPI id or check which breakdowns a KPI supports.",
-      inputSchema: {
+      inputSchema: z.object({
         source: z
           .enum(["reporting", "gcs_stats", "gcs_finance"])
           .optional()
           .describe(
             "Data source to filter by: reporting for Android vitals, gcs_stats for Play Console report stats or gcs_finance for revenue. Defaults to every source.",
           ),
-      },
+      }),
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
     async (args) =>
@@ -628,7 +617,7 @@ export function createServer({ config, client, now }: ServerDeps): McpServer {
       title: "Query Play KPIs",
       description:
         "Query Android vitals and Play Console report KPIs for an app, with period comparison, threshold status and optional breakdowns. Use it to check stability, installs, ratings or revenue over a date range.",
-      inputSchema: {
+      inputSchema: z.object({
         app: z
           .string()
           .optional()
@@ -681,7 +670,7 @@ export function createServer({ config, client, now }: ServerDeps): McpServer {
           .enum(["OS_PUBLIC", "APP_TESTERS"])
           .default("OS_PUBLIC")
           .describe("User cohort, OS_PUBLIC or APP_TESTERS. Defaults to OS_PUBLIC."),
-      },
+      }),
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
     async (args) =>
@@ -689,7 +678,7 @@ export function createServer({ config, client, now }: ServerDeps): McpServer {
         const app = resolveApp(args.app, config.defaultPackage);
         if (app === null) {
           return errorResult(
-            "No app given. Pass app or set the default package (PCI_DEFAULT_PACKAGE).",
+            "No app given. Pass app or set the default package (CLAUDE_PLUGIN_OPTION_DEFAULT_PACKAGE).",
           );
         }
 
@@ -996,7 +985,7 @@ export function createServer({ config, client, now }: ServerDeps): McpServer {
       title: "Sync monthly reports",
       description:
         "Download Play Console monthly reports (installs, ratings, store performance, revenue) from Cloud Storage into the local cache. Use it before querying report KPIs when the local cache is empty.",
-      inputSchema: {
+      inputSchema: z.object({
         app: z
           .string()
           .optional()
@@ -1010,14 +999,14 @@ export function createServer({ config, client, now }: ServerDeps): McpServer {
           .max(24)
           .default(3)
           .describe("How many recent months to sync, 1 to 24. Defaults to 3."),
-      },
+      }),
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
     async (args) =>
       guard(async () => {
         if (config.reportsBucket === null) {
           return errorResult(
-            "No Reports bucket configured. Set the Reports bucket in the plugin settings (PCI_GCS_BUCKET), then run reports_sync again.",
+            "No Reports bucket configured. Set the Reports bucket in the plugin settings (CLAUDE_PLUGIN_OPTION_REPORTS_BUCKET), then run reports_sync again.",
           );
         }
         const app = resolveApp(args.app, config.defaultPackage);
@@ -1071,7 +1060,7 @@ export function createServer({ config, client, now }: ServerDeps): McpServer {
       title: "Vitals anomalies",
       description:
         "List Android vitals anomalies detected for an app. Use it to see spikes Google flagged in crash or ANR metrics.",
-      inputSchema: {
+      inputSchema: z.object({
         app: z
           .string()
           .optional()
@@ -1085,7 +1074,7 @@ export function createServer({ config, client, now }: ServerDeps): McpServer {
           .describe(
             "Earliest day to include, YYYY-MM-DD. Defaults to 28 days before today.",
           ),
-      },
+      }),
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
     async (args) =>
@@ -1093,7 +1082,7 @@ export function createServer({ config, client, now }: ServerDeps): McpServer {
         const app = resolveApp(args.app, config.defaultPackage);
         if (app === null) {
           return errorResult(
-            "No app given. Pass app or set the default package (PCI_DEFAULT_PACKAGE).",
+            "No app given. Pass app or set the default package (CLAUDE_PLUGIN_OPTION_DEFAULT_PACKAGE).",
           );
         }
         const today = toDateString(clock());
@@ -1130,7 +1119,7 @@ export function createServer({ config, client, now }: ServerDeps): McpServer {
       title: "Top vitals issues",
       description:
         "List the top error issues in Android vitals by affected users or report count. Use it to find the crashes and ANRs behind a stability change.",
-      inputSchema: {
+      inputSchema: z.object({
         app: z
           .string()
           .optional()
@@ -1162,7 +1151,7 @@ export function createServer({ config, client, now }: ServerDeps): McpServer {
           .max(50)
           .default(10)
           .describe("Maximum number of issues to return, 1 to 50. Defaults to 10."),
-      },
+      }),
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
     async (args) =>
@@ -1170,7 +1159,7 @@ export function createServer({ config, client, now }: ServerDeps): McpServer {
         const app = resolveApp(args.app, config.defaultPackage);
         if (app === null) {
           return errorResult(
-            "No app given. Pass app or set the default package (PCI_DEFAULT_PACKAGE).",
+            "No app given. Pass app or set the default package (CLAUDE_PLUGIN_OPTION_DEFAULT_PACKAGE).",
           );
         }
         const to = args.to ?? toDateString(clock());
@@ -1230,7 +1219,7 @@ export function createServer({ config, client, now }: ServerDeps): McpServer {
       title: "List reviews",
       description:
         "List recent user reviews with stars, version, language and any developer reply. Use it to read what users say about a release or find reviews to answer.",
-      inputSchema: {
+      inputSchema: z.object({
         app: z
           .string()
           .optional()
@@ -1275,7 +1264,7 @@ export function createServer({ config, client, now }: ServerDeps): McpServer {
           .describe(
             "Maximum number of reviews to return after filtering, 1 to 100. Defaults to 30.",
           ),
-      },
+      }),
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
     async (args) =>
@@ -1283,7 +1272,7 @@ export function createServer({ config, client, now }: ServerDeps): McpServer {
         const app = resolveApp(args.app, config.defaultPackage);
         if (app === null) {
           return errorResult(
-            "No app given. Pass app or set the default package (PCI_DEFAULT_PACKAGE).",
+            "No app given. Pass app or set the default package (CLAUDE_PLUGIN_OPTION_DEFAULT_PACKAGE).",
           );
         }
         const reviews = await listReviews(client, app, {
@@ -1314,14 +1303,14 @@ export function createServer({ config, client, now }: ServerDeps): McpServer {
       title: "Summarize reviews",
       description:
         "Summarize recent reviews with the star distribution, unanswered counts and top versions and languages. Use it to see the rating mix before reading individual reviews.",
-      inputSchema: {
+      inputSchema: z.object({
         app: z
           .string()
           .optional()
           .describe(
             "Android package name, such as com.example.app. Defaults to the plugin's default package.",
           ),
-      },
+      }),
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
     async (args) =>
@@ -1329,7 +1318,7 @@ export function createServer({ config, client, now }: ServerDeps): McpServer {
         const app = resolveApp(args.app, config.defaultPackage);
         if (app === null) {
           return errorResult(
-            "No app given. Pass app or set the default package (PCI_DEFAULT_PACKAGE).",
+            "No app given. Pass app or set the default package (CLAUDE_PLUGIN_OPTION_DEFAULT_PACKAGE).",
           );
         }
         const summary = summarizeReviews(app, await listReviews(client, app));
@@ -1343,14 +1332,14 @@ export function createServer({ config, client, now }: ServerDeps): McpServer {
       title: "Release status",
       description:
         "Show every track with its releases, statuses, version codes and rollout percentages. Use it to check what is live or in a staged rollout.",
-      inputSchema: {
+      inputSchema: z.object({
         app: z
           .string()
           .optional()
           .describe(
             "Android package name, such as com.example.app. Defaults to the plugin's default package.",
           ),
-      },
+      }),
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
     async (args) =>
@@ -1358,7 +1347,7 @@ export function createServer({ config, client, now }: ServerDeps): McpServer {
         const app = resolveApp(args.app, config.defaultPackage);
         if (app === null) {
           return errorResult(
-            "No app given. Pass app or set the default package (PCI_DEFAULT_PACKAGE).",
+            "No app given. Pass app or set the default package (CLAUDE_PLUGIN_OPTION_DEFAULT_PACKAGE).",
           );
         }
         const tracks = await getTracks(client, app);
@@ -1372,7 +1361,7 @@ export function createServer({ config, client, now }: ServerDeps): McpServer {
       title: "Reply to a review",
       description:
         "Post or update the public developer reply to one review and return the posted reply. Use it only after the user approves the exact text and write actions are enabled.",
-      inputSchema: {
+      inputSchema: z.object({
         app: z
           .string()
           .optional()
@@ -1388,7 +1377,7 @@ export function createServer({ config, client, now }: ServerDeps): McpServer {
           .min(1)
           .max(350)
           .describe("Public reply text, 1 to 350 characters."),
-      },
+      }),
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,
@@ -1406,7 +1395,7 @@ export function createServer({ config, client, now }: ServerDeps): McpServer {
         const app = resolveApp(args.app, config.defaultPackage);
         if (app === null) {
           return errorResult(
-            "No app given. Pass app or set the default package (PCI_DEFAULT_PACKAGE).",
+            "No app given. Pass app or set the default package (CLAUDE_PLUGIN_OPTION_DEFAULT_PACKAGE).",
           );
         }
         const posted = await replyToReview(client, app, args.reviewId, args.text);
@@ -1425,7 +1414,7 @@ export function createServer({ config, client, now }: ServerDeps): McpServer {
       title: "Update a rollout",
       description:
         "Change the user fraction, halt, resume or complete the active release on a track. Use it only when the user asks for the change and write actions are enabled.",
-      inputSchema: {
+      inputSchema: z.object({
         app: z
           .string()
           .optional()
@@ -1447,7 +1436,7 @@ export function createServer({ config, client, now }: ServerDeps): McpServer {
           .describe(
             "New user fraction for set_fraction, greater than 0 and less than 1, such as 0.1. Required for set_fraction.",
           ),
-      },
+      }),
       annotations: {
         readOnlyHint: false,
         destructiveHint: true,
@@ -1465,7 +1454,7 @@ export function createServer({ config, client, now }: ServerDeps): McpServer {
         const app = resolveApp(args.app, config.defaultPackage);
         if (app === null) {
           return errorResult(
-            "No app given. Pass app or set the default package (PCI_DEFAULT_PACKAGE).",
+            "No app given. Pass app or set the default package (CLAUDE_PLUGIN_OPTION_DEFAULT_PACKAGE).",
           );
         }
         const track = args.track ?? "production";
@@ -1495,73 +1484,6 @@ export function createServer({ config, client, now }: ServerDeps): McpServer {
           before: change.before,
           after: change.after,
         });
-      }),
-  );
-
-  server.registerTool(
-    "release_watch_set",
-    {
-      title: "Watch a release",
-      description:
-        "Save a release to watch in watch.json so the background monitor checks it hourly. Use it after asking the user to keep watching a rollout.",
-      inputSchema: {
-        app: z
-          .string()
-          .optional()
-          .describe(
-            "Android package name, such as com.example.app. Defaults to the plugin's default package.",
-          ),
-        versionCode: z
-          .number()
-          .int()
-          .describe("Version code of the release to watch, such as 1252. Required."),
-        previousVersionCode: z
-          .number()
-          .int()
-          .optional()
-          .describe(
-            "Version code to compare against, usually the last stable release, such as 1250. Defaults to no comparison.",
-          ),
-      },
-      annotations: { readOnlyHint: true, openWorldHint: true },
-    },
-    async (args) =>
-      guard(async () => {
-        const app = resolveApp(args.app, config.defaultPackage);
-        if (app === null) {
-          return errorResult(
-            "No app given. Pass app or set the default package (PCI_DEFAULT_PACKAGE).",
-          );
-        }
-        const watch: WatchFile = {
-          app,
-          versionCode: args.versionCode,
-          previousVersionCode: args.previousVersionCode ?? null,
-          keyFile: config.keyFile,
-          startedAt: clock().toISOString(),
-        };
-        const file = watchPath(config);
-        mkdirSync(path.dirname(file), { recursive: true });
-        writeFileSync(file, `${JSON.stringify(watch, null, 2)}\n`, { mode: 0o600 });
-        chmodSync(file, 0o600);
-        const comparedWith =
-          watch.previousVersionCode === null ? "" : ` against v${watch.previousVersionCode}`;
-        return textResult(`Watching ${app} v${watch.versionCode}${comparedWith}.`, { watch });
-      }),
-  );
-
-  server.registerTool(
-    "release_watch_clear",
-    {
-      title: "Clear the release watch",
-      description:
-        "Remove the saved release watch so the background monitor stops checking. Use it when a rollout completes or the user stops watching.",
-      annotations: { readOnlyHint: true, openWorldHint: true },
-    },
-    async () =>
-      guard(async () => {
-        rmSync(watchPath(config), { force: true });
-        return textResult("Release watch cleared.", { cleared: true });
       }),
   );
 

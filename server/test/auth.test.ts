@@ -1,12 +1,16 @@
 import { createVerify, generateKeyPairSync } from "node:crypto";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
-import { ServiceAccountTokenSource } from "../src/auth.js";
+import { describe, expect, it } from "vitest";
+import {
+  parseServiceAccountKey,
+  ServiceAccountTokenSource,
+  type ServiceAccountKey,
+} from "../src/auth.js";
 import { PlayApiError } from "../src/http.js";
 
-const SETUP_HINT = "The key file is invalid or revoked. Run /play-console-insights:setup.";
+const SETUP_HINT =
+  "The service account key is invalid or revoked. Run /play-console-insights:setup.";
+const INVALID_KEY_MESSAGE =
+  "The service account key in the plugin settings isn't valid JSON key content.";
 
 type JwtClaims = {
   iss: string;
@@ -26,6 +30,31 @@ type TokenHandler = (call: FetchCall) => Response | Promise<Response>;
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
 const privatePem = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
 const publicPem = publicKey.export({ type: "spki", format: "pem" }).toString();
+
+function serviceAccount(tokenUri?: string): ServiceAccountKey {
+  const key: ServiceAccountKey = {
+    type: "service_account",
+    client_email: "svc@example.test",
+    private_key: privatePem,
+  };
+  if (tokenUri !== undefined) {
+    key.token_uri = tokenUri;
+  }
+  return key;
+}
+
+function keyText(tokenUri?: string): string {
+  return JSON.stringify(serviceAccount(tokenUri));
+}
+
+function captureError(fn: () => unknown): unknown {
+  try {
+    fn();
+    return null;
+  } catch (error) {
+    return error;
+  }
+}
 
 function fakeFetch(handler: TokenHandler): { fetchImpl: typeof fetch; calls: FetchCall[] } {
   const calls: FetchCall[] = [];
@@ -67,34 +96,57 @@ function decodeAssertion(assertion: string): { header: unknown; claims: JwtClaim
   };
 }
 
-describe("ServiceAccountTokenSource", () => {
-  const dirs: string[] = [];
-
-  function keyDir(): string {
-    const dir = mkdtempSync(path.join(tmpdir(), "pci-auth-"));
-    dirs.push(dir);
-    return dir;
-  }
-
-  function writeKeyFile(dir: string, contents: unknown): string {
-    const file = path.join(dir, "service-account.json");
-    writeFileSync(file, typeof contents === "string" ? contents : JSON.stringify(contents));
-    return file;
-  }
-
-  afterEach(() => {
-    for (const dir of dirs.splice(0)) {
-      rmSync(dir, { recursive: true, force: true });
-    }
+describe("parseServiceAccountKey", () => {
+  it("parses JSON key content and base64 key content", () => {
+    const text = keyText("https://oauth.example.test/token");
+    const expected = serviceAccount("https://oauth.example.test/token");
+    expect(parseServiceAccountKey(text)).toEqual(expected);
+    expect(parseServiceAccountKey(Buffer.from(text, "utf8").toString("base64"))).toEqual(
+      expected,
+    );
   });
 
-  it("signs a service-account JWT and caches the token for two calls", async () => {
-    const dir = keyDir();
-    const keyFile = writeKeyFile(dir, {
+  it("trims surrounding whitespace", () => {
+    expect(parseServiceAccountKey(`\n  ${keyText()}  \n`).client_email).toBe(
+      "svc@example.test",
+    );
+  });
+
+  it("rejects malformed key content without echoing it", () => {
+    const marker = "private-key-material-should-not-leak";
+    const error = captureError(() => parseServiceAccountKey(`{"private_key": "${marker}"`));
+    expect(error).toBeInstanceOf(PlayApiError);
+    expect(error).toMatchObject({
+      status: 401,
+      message: INVALID_KEY_MESSAGE,
+      hint: SETUP_HINT,
+    });
+    expect((error as PlayApiError).message).not.toContain(marker);
+  });
+
+  it("rejects a key with the wrong type or missing fields", () => {
+    const wrongType = JSON.stringify({
+      type: "authorized_user",
       client_email: "svc@example.test",
       private_key: privatePem,
-      token_uri: "https://oauth.example.test/token",
     });
+    expect(() => parseServiceAccountKey(wrongType)).toThrow(PlayApiError);
+    expect(() =>
+      parseServiceAccountKey(
+        JSON.stringify({ client_email: "svc@example.test", private_key: privatePem }),
+      ),
+    ).toThrow(PlayApiError);
+    expect(() =>
+      parseServiceAccountKey(
+        JSON.stringify({ type: "service_account", client_email: "svc@example.test" }),
+      ),
+    ).toThrow(PlayApiError);
+    expect(() => parseServiceAccountKey("bm90IGpzb24=")).toThrow(PlayApiError);
+  });
+});
+
+describe("ServiceAccountTokenSource", () => {
+  it("signs a service-account JWT and caches the token for two calls", async () => {
     const nowMs = Date.UTC(2026, 11, 14, 12, 0, 0);
     const { fetchImpl, calls } = fakeFetch((call) => {
       expect(call.url).toBe("https://oauth.example.test/token");
@@ -115,7 +167,7 @@ describe("ServiceAccountTokenSource", () => {
     });
 
     const source = new ServiceAccountTokenSource(
-      keyFile,
+      serviceAccount("https://oauth.example.test/token"),
       ["scope-one", "scope-two"],
       fetchImpl,
       () => nowMs,
@@ -127,11 +179,6 @@ describe("ServiceAccountTokenSource", () => {
   });
 
   it("shares one in-flight token request between concurrent callers", async () => {
-    const dir = keyDir();
-    const keyFile = writeKeyFile(dir, {
-      client_email: "svc@example.test",
-      private_key: privatePem,
-    });
     let release = (): void => {};
     const gate = new Promise<void>((resolve) => {
       release = resolve;
@@ -140,7 +187,7 @@ describe("ServiceAccountTokenSource", () => {
       await gate;
       return tokenResponse("token-one");
     });
-    const source = new ServiceAccountTokenSource(keyFile, ["scope"], fetchImpl, () => 0);
+    const source = new ServiceAccountTokenSource(serviceAccount(), ["scope"], fetchImpl, () => 0);
 
     const first = source.getToken();
     const second = source.getToken();
@@ -150,18 +197,13 @@ describe("ServiceAccountTokenSource", () => {
   });
 
   it("refreshes the token 60 seconds before it expires", async () => {
-    const dir = keyDir();
-    const keyFile = writeKeyFile(dir, {
-      client_email: "svc@example.test",
-      private_key: privatePem,
-    });
     let clock = Date.UTC(2026, 11, 14, 12, 0, 0);
     let issued = 0;
     const { fetchImpl, calls } = fakeFetch(() => {
       issued += 1;
       return tokenResponse(`token-${issued}`);
     });
-    const source = new ServiceAccountTokenSource(keyFile, ["scope"], fetchImpl, () => clock);
+    const source = new ServiceAccountTokenSource(serviceAccount(), ["scope"], fetchImpl, () => clock);
 
     await expect(source.getToken()).resolves.toBe("token-1");
     clock += 3600_000 - 60_000 - 1;
@@ -174,11 +216,6 @@ describe("ServiceAccountTokenSource", () => {
   });
 
   it("maps an invalid_grant token error to a 401 setup error", async () => {
-    const dir = keyDir();
-    const keyFile = writeKeyFile(dir, {
-      client_email: "svc@example.test",
-      private_key: privatePem,
-    });
     const { fetchImpl } = fakeFetch(
       () =>
         new Response(
@@ -189,47 +226,12 @@ describe("ServiceAccountTokenSource", () => {
           { status: 400, headers: { "content-type": "application/json" } },
         ),
     );
-    const source = new ServiceAccountTokenSource(keyFile, ["scope"], fetchImpl, () => 0);
+    const source = new ServiceAccountTokenSource(serviceAccount(), ["scope"], fetchImpl, () => 0);
 
     await expect(source.getToken()).rejects.toMatchObject({
       status: 401,
       message: "Invalid JWT Signature.",
       hint: SETUP_HINT,
     });
-  });
-
-  it("maps a missing or malformed key file to a 401 setup error without echoing it", async () => {
-    const dir = keyDir();
-    const missing = new ServiceAccountTokenSource(
-      path.join(dir, "missing.json"),
-      ["scope"],
-      fakeFetch(() => tokenResponse("unused")).fetchImpl,
-      () => 0,
-    );
-    await expect(missing.getToken()).rejects.toMatchObject({ status: 401, hint: SETUP_HINT });
-
-    const marker = "private-key-material-should-not-leak";
-    const keyFile = writeKeyFile(dir, `{"private_key": "${marker}"`);
-    const source = new ServiceAccountTokenSource(
-      keyFile,
-      ["scope"],
-      fakeFetch(() => tokenResponse("unused")).fetchImpl,
-      () => 0,
-    );
-    const error = await source.getToken().then(
-      () => null,
-      (reason: unknown) => reason,
-    );
-    expect(error).toBeInstanceOf(PlayApiError);
-    expect((error as PlayApiError).message).not.toContain(marker);
-
-    const incompleteFile = writeKeyFile(dir, { client_email: "svc@example.test" });
-    const incomplete = new ServiceAccountTokenSource(
-      incompleteFile,
-      ["scope"],
-      fakeFetch(() => tokenResponse("unused")).fetchImpl,
-      () => 0,
-    );
-    await expect(incomplete.getToken()).rejects.toMatchObject({ status: 401, hint: SETUP_HINT });
   });
 });

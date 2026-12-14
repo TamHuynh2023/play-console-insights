@@ -1,70 +1,5 @@
-import {
-  existsSync,
-  mkdtempSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { Client } from "@modelcontextprotocol/sdk/client/index.js";
-import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { describe, expect, it } from "vitest";
-import { loadConfig } from "../src/config.js";
-import { FixtureClient } from "../src/http.js";
-import { createServer } from "../src/server.js";
-
-const fixturesDir = fileURLToPath(new URL("./fixtures", import.meta.url));
-
-type Harness = {
-  client: Client;
-  fixtureClient: FixtureClient;
-  dataDir: string;
-  close: () => Promise<void>;
-};
-
-async function harness(env: Record<string, string> = {}): Promise<Harness> {
-  const dataDir = mkdtempSync(path.join(tmpdir(), "pci-play-"));
-  const fixtureClient = new FixtureClient(fixturesDir);
-  const config = loadConfig({ PCI_FIXTURES: fixturesDir, PCI_DATA_DIR: dataDir, ...env });
-  const server = createServer({
-    config,
-    client: fixtureClient,
-    now: new Date("2026-12-14T12:00:00Z"),
-  });
-  const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
-  await server.connect(serverTransport);
-  const client = new Client({ name: "play-console-insights-test", version: "1.0.0" });
-  await client.connect(clientTransport);
-  return {
-    client,
-    fixtureClient,
-    dataDir,
-    close: async () => {
-      await client.close();
-      await server.close();
-      rmSync(dataDir, { recursive: true, force: true });
-    },
-  };
-}
-
-async function callTool(
-  client: Client,
-  name: string,
-  args: Record<string, unknown>,
-): Promise<CallToolResult> {
-  return (await client.callTool({ name, arguments: args })) as CallToolResult;
-}
-
-function textOf(result: CallToolResult): string {
-  return result.content
-    .filter((block): block is { type: "text"; text: string } => block.type === "text")
-    .map((block) => block.text)
-    .join("\n");
-}
+import { createHarness, textOf } from "./harness.js";
 
 type ReviewListData = {
   app: string;
@@ -100,9 +35,9 @@ type RolloutData = {
 
 describe("reviews_list", () => {
   it("lists all fixture reviews with the 7-day warning", async () => {
-    const { client, close } = await harness();
+    const { callTool, close } = await createHarness();
     try {
-      const result = await callTool(client, "reviews_list", { app: "com.example.app" });
+      const result = await callTool("reviews_list", { app: "com.example.app" });
       expect(result.isError).toBeFalsy();
       const data = result.structuredContent as ReviewListData;
       expect(data.count).toBe(12);
@@ -118,16 +53,16 @@ describe("reviews_list", () => {
   });
 
   it("applies star, language, version and unanswered filters before the limit", async () => {
-    const { client, close } = await harness();
+    const { callTool, close } = await createHarness();
     try {
-      const unfiltered = await callTool(client, "reviews_list", {
+      const unfiltered = await callTool("reviews_list", {
         app: "com.example.app",
         stars: [1, 2, 3],
         unansweredOnly: true,
       });
       expect((unfiltered.structuredContent as ReviewListData).count).toBe(5);
 
-      const filtered = await callTool(client, "reviews_list", {
+      const filtered = await callTool("reviews_list", {
         app: "com.example.app",
         stars: [1, 2, 3],
         unansweredOnly: true,
@@ -147,9 +82,9 @@ describe("reviews_list", () => {
 
 describe("reviews_summary", () => {
   it("counts stars, versions, languages and unanswered reviews", async () => {
-    const { client, close } = await harness();
+    const { callTool, close } = await createHarness();
     try {
-      const result = await callTool(client, "reviews_summary", { app: "com.example.app" });
+      const result = await callTool("reviews_summary", { app: "com.example.app" });
       expect(result.isError).toBeFalsy();
       const data = result.structuredContent as ReviewSummaryData;
       expect(data.count).toBe(12);
@@ -183,9 +118,9 @@ describe("reviews_summary", () => {
 
 describe("release_status", () => {
   it("renders a table per track with rollout percentages", async () => {
-    const { client, close } = await harness();
+    const { callTool, close } = await createHarness();
     try {
-      const result = await callTool(client, "release_status", { app: "com.example.app" });
+      const result = await callTool("release_status", { app: "com.example.app" });
       expect(result.isError).toBeFalsy();
       const data = result.structuredContent as ReleasesData;
       expect(data.tracks.map((track) => track.track)).toEqual(["production", "internal"]);
@@ -207,9 +142,9 @@ describe("release_status", () => {
 
 describe("write tools", () => {
   it("refuse to call Google when writes are disabled", async () => {
-    const { client, fixtureClient, close } = await harness();
+    const { callTool, fixtureClient, close } = await createHarness();
     try {
-      const reply = await callTool(client, "review_reply", {
+      const reply = await callTool("review_reply", {
         app: "com.example.app",
         reviewId: "review-1",
         text: "Thanks!",
@@ -219,7 +154,7 @@ describe("write tools", () => {
         "Write actions are disabled. Turn on 'Enable write actions' in the plugin settings.",
       );
 
-      const rollout = await callTool(client, "rollout_update", {
+      const rollout = await callTool("rollout_update", {
         app: "com.example.app",
         action: "halt",
       });
@@ -234,9 +169,11 @@ describe("write tools", () => {
   });
 
   it("posts a review reply when writes are enabled", async () => {
-    const { client, fixtureClient, close } = await harness({ PCI_ENABLE_WRITES: "true" });
+    const { callTool, fixtureClient, close } = await createHarness({
+      CLAUDE_PLUGIN_OPTION_ENABLE_WRITE_TOOLS: "true",
+    });
     try {
-      const result = await callTool(client, "review_reply", {
+      const result = await callTool("review_reply", {
         app: "com.example.app",
         reviewId: "review-1",
         text: "Thanks for the feedback!",
@@ -264,9 +201,11 @@ describe("write tools", () => {
   });
 
   it("rejects a review reply over 350 characters", async () => {
-    const { client, fixtureClient, close } = await harness({ PCI_ENABLE_WRITES: "true" });
+    const { callTool, fixtureClient, close } = await createHarness({
+      CLAUDE_PLUGIN_OPTION_ENABLE_WRITE_TOOLS: "true",
+    });
     try {
-      const result = await callTool(client, "review_reply", {
+      const result = await callTool("review_reply", {
         app: "com.example.app",
         reviewId: "review-1",
         text: "x".repeat(351),
@@ -280,9 +219,11 @@ describe("write tools", () => {
   });
 
   it("changes a rollout when writes are enabled", async () => {
-    const { client, close } = await harness({ PCI_ENABLE_WRITES: "true" });
+    const { callTool, close } = await createHarness({
+      CLAUDE_PLUGIN_OPTION_ENABLE_WRITE_TOOLS: "true",
+    });
     try {
-      const result = await callTool(client, "rollout_update", {
+      const result = await callTool("rollout_update", {
         app: "com.example.app",
         action: "set_fraction",
         fraction: 0.5,
@@ -300,54 +241,14 @@ describe("write tools", () => {
   });
 });
 
-describe("release watch", () => {
-  it("writes watch.json with mode 0600 and only the key path", async () => {
-    const keyDir = mkdtempSync(path.join(tmpdir(), "pci-key-"));
-    const keyFile = path.join(keyDir, "service-account.json");
-    writeFileSync(keyFile, '{"private_key":"SECRET-PRIVATE-KEY-CONTENT"}');
-    const { client, dataDir, close } = await harness({ PCI_KEY_FILE: keyFile });
-    try {
-      const result = await callTool(client, "release_watch_set", {
-        app: "com.example.app",
-        versionCode: 1252,
-        previousVersionCode: 1250,
-      });
-      expect(result.isError).toBeFalsy();
-
-      const file = path.join(dataDir, "watch.json");
-      const raw = readFileSync(file, "utf8");
-      expect(raw).not.toContain("SECRET-PRIVATE-KEY-CONTENT");
-      expect(raw).not.toContain("private_key");
-      expect(JSON.parse(raw)).toEqual({
-        app: "com.example.app",
-        versionCode: 1252,
-        previousVersionCode: 1250,
-        keyFile,
-        startedAt: "2026-12-14T12:00:00.000Z",
-      });
-      expect(statSync(file).mode & 0o777).toBe(0o600);
-
-      const cleared = await callTool(client, "release_watch_clear", {});
-      expect(cleared.isError).toBeFalsy();
-      expect(existsSync(file)).toBe(false);
-    } finally {
-      await close();
-      rmSync(keyDir, { recursive: true, force: true });
-    }
-  });
-});
-
 describe("tool schemas", () => {
   it("describes every input property and every tool", async () => {
-    const { client, close } = await harness();
+    const { listTools, close } = await createHarness();
     try {
-      const listing = await client.listTools();
-      for (const tool of listing.tools) {
+      const listing = await listTools();
+      for (const tool of listing) {
         expect(tool.description?.trim(), tool.name).toBeTruthy();
-        const schema = tool.inputSchema as {
-          properties?: Record<string, { description?: string }>;
-        };
-        for (const [name, property] of Object.entries(schema.properties ?? {})) {
+        for (const [name, property] of Object.entries(tool.inputSchema.properties ?? {})) {
           expect(property.description?.trim(), `${tool.name}.${name}`).toBeTruthy();
         }
       }
