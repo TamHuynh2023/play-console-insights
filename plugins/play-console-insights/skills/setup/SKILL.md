@@ -4,7 +4,7 @@ description: Set up or troubleshoot Play Console Insights - create the Google Cl
 
 # Set up Play Console Insights
 
-Walk the user through connecting their own Google Play developer account. Do one step at a time, wait for the user to confirm each step that happens in their browser, and verify at the end with a real call. Never ask the user to paste a key's contents into the chat; only the path to the key file is needed, and it goes in the plugin settings.
+Walk the user through connecting their own Google Play developer account. Start with a short overview of the whole path so they know what's ahead: (1) a Google Cloud service account with a JSON key, (2) the Google Play Developer Reporting API and the Google Play Android Developer API enabled, (3) the service account's email invited in Play Console > Users and permissions, (4) the key file path, and optionally the reports bucket, set in the plugin settings. Then go one step at a time, wait for the user to confirm each step that happens in their browser, and verify at the end with a real call. Never ask the user to paste a key's contents into the chat; only the path to the key file is needed, and it goes in the plugin settings.
 
 ## 1. Check what already works
 

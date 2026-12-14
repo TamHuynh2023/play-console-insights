@@ -7,3 +7,4 @@ node_modules/
 *-key.json
 coverage/
 .DS_Store
+plugins/play-console-insights/evals/results/
