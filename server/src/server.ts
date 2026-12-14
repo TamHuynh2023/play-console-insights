@@ -1,3 +1,5 @@
+import { chmodSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import path from "node:path";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
@@ -12,6 +14,15 @@ import { resolveDataDir, type Config } from "./config.js";
 import { formatValue } from "./format.js";
 import { PlayApiError, type GoogleClient } from "./http.js";
 import { summarize, type KpiPoint, type KpiSummary } from "./kpi.js";
+import type { WatchFile } from "./monitor.js";
+import {
+  getTracks,
+  listReviews,
+  replyToReview,
+  updateRollout,
+  type ReviewInfo,
+  type TrackInfo,
+} from "./publisher.js";
 import {
   daysBetween,
   getFreshness,
@@ -348,6 +359,192 @@ function renderKpiQueryText(
   return lines.join("\n");
 }
 
+type ReviewsSummary = {
+  app: string;
+  count: number;
+  averageStars: number | null;
+  distribution: Array<{ stars: number; count: number }>;
+  unanswered: number;
+  unansweredLowStars: number;
+  versions: Array<{ versionCode: number | null; count: number }>;
+  languages: Array<{ language: string; count: number }>;
+  oldest: string | null;
+  newest: string | null;
+};
+
+function rolloutPercent(status: string, userFraction: number | null): string {
+  if (status === "completed") {
+    return "100%";
+  }
+  if (userFraction === null) {
+    return "—";
+  }
+  return `${Number((userFraction * 100).toFixed(2))}%`;
+}
+
+function starLabel(stars: number): string {
+  const filled = Math.max(0, Math.min(5, Math.round(stars)));
+  return `${"★".repeat(filled)}${"☆".repeat(5 - filled)} ${stars}/5`;
+}
+
+function isoDay(value: string): string {
+  return value === "" ? "—" : value.slice(0, 10);
+}
+
+function renderReviewsList(app: string, reviews: ReviewInfo[]): string {
+  const lines = [
+    `# Reviews for ${app}`,
+    "",
+    "Google Play returns reviews only from about the last 7 days, plus older reviews edited recently.",
+  ];
+  if (reviews.length === 0) {
+    lines.push("", "No reviews matched.");
+    return lines.join("\n");
+  }
+  for (const review of reviews) {
+    const version = review.versionCode === null ? "v—" : `v${review.versionCode}`;
+    const versionName = review.versionName === "" ? "" : ` (${review.versionName})`;
+    const language = review.language === "" ? "—" : review.language;
+    lines.push(
+      "",
+      `## ${starLabel(review.stars)} · ${isoDay(review.lastModified)} · ${version}${versionName} · ${language}`,
+      "",
+      review.text === "" ? "_(no text)_" : review.text.slice(0, 500),
+    );
+    if (review.reply !== null) {
+      lines.push("", `> Reply (${isoDay(review.reply.lastModified)}): ${review.reply.text}`);
+    }
+  }
+  return lines.join("\n");
+}
+
+function topVersionCounts(reviews: ReviewInfo[]): Array<{ versionCode: number | null; count: number }> {
+  const counts = new Map<number | null, number>();
+  for (const review of reviews) {
+    counts.set(review.versionCode, (counts.get(review.versionCode) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .sort((left, right) => {
+      const byCount = right[1] - left[1];
+      if (byCount !== 0) {
+        return byCount;
+      }
+      return (right[0] ?? 0) - (left[0] ?? 0);
+    })
+    .slice(0, 5)
+    .map(([versionCode, count]) => ({ versionCode, count }));
+}
+
+function topLanguageCounts(reviews: ReviewInfo[]): Array<{ language: string; count: number }> {
+  const counts = new Map<string, number>();
+  for (const review of reviews) {
+    counts.set(review.language, (counts.get(review.language) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .sort((left, right) => {
+      const byCount = right[1] - left[1];
+      return byCount !== 0 ? byCount : left[0].localeCompare(right[0]);
+    })
+    .slice(0, 5)
+    .map(([language, count]) => ({ language, count }));
+}
+
+function summarizeReviews(app: string, reviews: ReviewInfo[]): ReviewsSummary {
+  const count = reviews.length;
+  const averageStars =
+    count === 0 ? null : reviews.reduce((sum, review) => sum + review.stars, 0) / count;
+  const distribution = [1, 2, 3, 4, 5].map((stars) => ({
+    stars,
+    count: reviews.filter((review) => review.stars === stars).length,
+  }));
+  const unansweredReviews = reviews.filter((review) => review.reply === null);
+  const dates = reviews
+    .map((review) => review.lastModified)
+    .filter((value) => value !== "")
+    .sort();
+  return {
+    app,
+    count,
+    averageStars,
+    distribution,
+    unanswered: unansweredReviews.length,
+    unansweredLowStars: unansweredReviews.filter(
+      (review) => review.stars >= 1 && review.stars <= 3,
+    ).length,
+    versions: topVersionCounts(reviews),
+    languages: topLanguageCounts(reviews),
+    oldest: dates[0] ?? null,
+    newest: dates[dates.length - 1] ?? null,
+  };
+}
+
+function renderReviewsSummary(summary: ReviewsSummary): string {
+  const lines = [
+    `# Reviews summary for ${summary.app}`,
+    "",
+    `- Reviews: ${summary.count}`,
+    `- Average: ${summary.averageStars === null ? "—" : formatValue("stars", summary.averageStars)}`,
+    `- Unanswered: ${summary.unanswered} (${summary.unansweredLowStars} rated 1-3 stars)`,
+    `- Oldest: ${isoDay(summary.oldest ?? "")} · Newest: ${isoDay(summary.newest ?? "")}`,
+    "",
+    "| Stars | Reviews |",
+    "| ---: | ---: |",
+  ];
+  for (const entry of summary.distribution) {
+    lines.push(`| ${entry.stars} | ${entry.count} |`);
+  }
+  lines.push("", "## Top versions", "", "| Version | Reviews |", "| --- | ---: |");
+  if (summary.versions.length === 0) {
+    lines.push("| — | 0 |");
+  }
+  for (const entry of summary.versions) {
+    lines.push(
+      `| ${entry.versionCode === null ? "unknown" : entry.versionCode} | ${entry.count} |`,
+    );
+  }
+  lines.push("", "## Top languages", "", "| Language | Reviews |", "| --- | ---: |");
+  if (summary.languages.length === 0) {
+    lines.push("| — | 0 |");
+  }
+  for (const entry of summary.languages) {
+    lines.push(`| ${cell(entry.language === "" ? "unknown" : entry.language)} | ${entry.count} |`);
+  }
+  return lines.join("\n");
+}
+
+function renderReleaseStatus(app: string, tracks: TrackInfo[]): string {
+  const lines = [`# Releases for ${app}`];
+  if (tracks.length === 0) {
+    lines.push("", "No tracks found.");
+    return lines.join("\n");
+  }
+  for (const track of tracks) {
+    lines.push("", `## ${track.track === "" ? "unknown" : track.track}`, "");
+    if (track.releases.length === 0) {
+      lines.push("No releases.");
+      continue;
+    }
+    lines.push(
+      "| Release | Status | Version codes | Rollout | Release notes |",
+      "| --- | --- | --- | ---: | ---: |",
+    );
+    for (const release of track.releases) {
+      lines.push(
+        `| ${cell(release.name === "" ? "—" : release.name)} | ${cell(
+          release.status === "" ? "—" : release.status,
+        )} | ${
+          release.versionCodes.length === 0 ? "—" : release.versionCodes.join(", ")
+        } | ${rolloutPercent(release.status, release.userFraction)} | ${release.releaseNotes.length} |`,
+      );
+    }
+  }
+  return lines.join("\n");
+}
+
+function watchPath(config: Config): string {
+  return path.join(resolveDataDir(config), "watch.json");
+}
+
 export function createServer({ config, client, now }: ServerDeps): McpServer {
   const server = new McpServerClass({ name: "play-console-insights", version: "0.1.0" });
   const clock = typeof now === "function" ? now : () => now ?? new Date();
@@ -356,7 +553,8 @@ export function createServer({ config, client, now }: ServerDeps): McpServer {
     "apps_list",
     {
       title: "List Play apps",
-      description: "List the Google Play apps the configured service account can access.",
+      description:
+        "List the Google Play apps the configured service account can access. Use it when you need a package name for another tool.",
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
     async () =>
@@ -378,8 +576,15 @@ export function createServer({ config, client, now }: ServerDeps): McpServer {
     {
       title: "KPI catalog",
       description:
-        "List the Android vitals and Play Console report KPIs this server can query.",
-      inputSchema: { source: z.enum(["reporting", "gcs_stats", "gcs_finance"]).optional() },
+        "List the Android vitals and Play Console report KPIs this server can query, with units, dimensions and thresholds. Use it to find a KPI id or check which breakdowns a KPI supports.",
+      inputSchema: {
+        source: z
+          .enum(["reporting", "gcs_stats", "gcs_finance"])
+          .optional()
+          .describe(
+            "Data source to filter by: reporting for Android vitals, gcs_stats for Play Console report stats or gcs_finance for revenue. Defaults to every source.",
+          ),
+      },
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
     async (args) =>
@@ -422,17 +627,60 @@ export function createServer({ config, client, now }: ServerDeps): McpServer {
     {
       title: "Query Play KPIs",
       description:
-        "Query Android vitals and Play Console report KPIs for an app, with period comparison and threshold status.",
+        "Query Android vitals and Play Console report KPIs for an app, with period comparison, threshold status and optional breakdowns. Use it to check stability, installs, ratings or revenue over a date range.",
       inputSchema: {
-        app: z.string().optional(),
-        kpis: z.array(z.string()).min(1).max(10),
-        from: z.string().regex(DATE_PATTERN).optional(),
-        to: z.string().regex(DATE_PATTERN).optional(),
-        granularity: z.enum(["daily", "hourly"]).default("daily"),
-        breakdown: z.enum(BREAKDOWN_DIMENSIONS).optional(),
-        filter: z.object({}).catchall(z.string()).optional(),
-        compare: z.boolean().default(true),
-        cohort: z.enum(["OS_PUBLIC", "APP_TESTERS"]).default("OS_PUBLIC"),
+        app: z
+          .string()
+          .optional()
+          .describe(
+            "Android package name, such as com.example.app. Defaults to the plugin's default package.",
+          ),
+        kpis: z
+          .array(z.string())
+          .min(1)
+          .max(10)
+          .describe(
+            "KPI ids from kpi_catalog, such as user_perceived_crash_rate. Pass 1 to 10 ids.",
+          ),
+        from: z
+          .string()
+          .regex(DATE_PATTERN)
+          .optional()
+          .describe(
+            "Inclusive date, YYYY-MM-DD. Defaults to the 28 days ending at the latest available data.",
+          ),
+        to: z
+          .string()
+          .regex(DATE_PATTERN)
+          .optional()
+          .describe(
+            "Inclusive date, YYYY-MM-DD. Defaults to the latest available data.",
+          ),
+        granularity: z
+          .enum(["daily", "hourly"])
+          .default("daily")
+          .describe("Aggregation period, daily or hourly. Defaults to daily."),
+        breakdown: z
+          .enum(BREAKDOWN_DIMENSIONS)
+          .optional()
+          .describe(
+            "Split each KPI by this dimension; must be one the KPI supports (see kpi_catalog).",
+          ),
+        filter: z
+          .object({})
+          .catchall(z.string())
+          .optional()
+          .describe(
+            "Extra API filters as key-value pairs, such as versionCode 1252 or countryCode US. Omit for no filter.",
+          ),
+        compare: z
+          .boolean()
+          .default(true)
+          .describe("Compare with the previous period of equal length. Defaults to true."),
+        cohort: z
+          .enum(["OS_PUBLIC", "APP_TESTERS"])
+          .default("OS_PUBLIC")
+          .describe("User cohort, OS_PUBLIC or APP_TESTERS. Defaults to OS_PUBLIC."),
       },
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
@@ -747,10 +995,21 @@ export function createServer({ config, client, now }: ServerDeps): McpServer {
     {
       title: "Sync monthly reports",
       description:
-        "Download Play Console monthly reports (installs, ratings, store performance, revenue) from Cloud Storage into the local cache.",
+        "Download Play Console monthly reports (installs, ratings, store performance, revenue) from Cloud Storage into the local cache. Use it before querying report KPIs when the local cache is empty.",
       inputSchema: {
-        app: z.string().optional(),
-        months: z.number().int().min(1).max(24).default(3),
+        app: z
+          .string()
+          .optional()
+          .describe(
+            "Android package name, such as com.example.app. Defaults to every app in the reports bucket.",
+          ),
+        months: z
+          .number()
+          .int()
+          .min(1)
+          .max(24)
+          .default(3)
+          .describe("How many recent months to sync, 1 to 24. Defaults to 3."),
       },
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
@@ -810,10 +1069,22 @@ export function createServer({ config, client, now }: ServerDeps): McpServer {
     "vitals_anomalies",
     {
       title: "Vitals anomalies",
-      description: "List Android vitals anomalies detected for an app.",
+      description:
+        "List Android vitals anomalies detected for an app. Use it to see spikes Google flagged in crash or ANR metrics.",
       inputSchema: {
-        app: z.string().optional(),
-        from: z.string().regex(DATE_PATTERN).optional(),
+        app: z
+          .string()
+          .optional()
+          .describe(
+            "Android package name, such as com.example.app. Defaults to the plugin's default package.",
+          ),
+        from: z
+          .string()
+          .regex(DATE_PATTERN)
+          .optional()
+          .describe(
+            "Earliest day to include, YYYY-MM-DD. Defaults to 28 days before today.",
+          ),
       },
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
@@ -858,14 +1129,39 @@ export function createServer({ config, client, now }: ServerDeps): McpServer {
     {
       title: "Top vitals issues",
       description:
-        "List the top error issues in Android vitals by affected users or report count.",
+        "List the top error issues in Android vitals by affected users or report count. Use it to find the crashes and ANRs behind a stability change.",
       inputSchema: {
-        app: z.string().optional(),
-        from: z.string().regex(DATE_PATTERN).optional(),
-        to: z.string().regex(DATE_PATTERN).optional(),
-        type: z.enum(["CRASH", "ANR"]).optional(),
-        orderBy: z.enum(["users", "reports"]).default("users"),
-        limit: z.number().int().min(1).max(50).default(10),
+        app: z
+          .string()
+          .optional()
+          .describe(
+            "Android package name, such as com.example.app. Defaults to the plugin's default package.",
+          ),
+        from: z
+          .string()
+          .regex(DATE_PATTERN)
+          .optional()
+          .describe("Earliest day to include, YYYY-MM-DD. Defaults to 7 days before to."),
+        to: z
+          .string()
+          .regex(DATE_PATTERN)
+          .optional()
+          .describe("Latest day to include, YYYY-MM-DD. Defaults to today."),
+        type: z
+          .enum(["CRASH", "ANR"])
+          .optional()
+          .describe("Issue type to include, CRASH or ANR. Defaults to both."),
+        orderBy: z
+          .enum(["users", "reports"])
+          .default("users")
+          .describe("Sort by affected users or error reports. Defaults to users."),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(50)
+          .default(10)
+          .describe("Maximum number of issues to return, 1 to 50. Defaults to 10."),
       },
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
@@ -925,6 +1221,347 @@ export function createServer({ config, client, now }: ServerDeps): McpServer {
           lines.push("", "No issues found.");
         }
         return textResult(lines.join("\n"), { app, from, to, issues });
+      }),
+  );
+
+  server.registerTool(
+    "reviews_list",
+    {
+      title: "List reviews",
+      description:
+        "List recent user reviews with stars, version, language and any developer reply. Use it to read what users say about a release or find reviews to answer.",
+      inputSchema: {
+        app: z
+          .string()
+          .optional()
+          .describe(
+            "Android package name, such as com.example.app. Defaults to the plugin's default package.",
+          ),
+        stars: z
+          .array(z.number().int().min(1).max(5))
+          .optional()
+          .describe(
+            "Only include reviews with these star ratings, each 1 to 5, such as [1, 2, 3]. Defaults to every rating.",
+          ),
+        language: z
+          .string()
+          .optional()
+          .describe(
+            "Only include reviews whose reviewer language matches this code, such as en or de. Defaults to every language.",
+          ),
+        versionCode: z
+          .number()
+          .int()
+          .optional()
+          .describe(
+            "Only include reviews written on this app version code, such as 1252. Defaults to every version.",
+          ),
+        unansweredOnly: z
+          .boolean()
+          .optional()
+          .describe("Only include reviews without a developer reply. Defaults to false."),
+        translationLanguage: z
+          .string()
+          .optional()
+          .describe(
+            "Language code to translate review text into, such as en. Defaults to Google's automatic translation.",
+          ),
+        limit: z
+          .number()
+          .int()
+          .min(1)
+          .max(100)
+          .default(30)
+          .describe(
+            "Maximum number of reviews to return after filtering, 1 to 100. Defaults to 30.",
+          ),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async (args) =>
+      guard(async () => {
+        const app = resolveApp(args.app, config.defaultPackage);
+        if (app === null) {
+          return errorResult(
+            "No app given. Pass app or set the default package (PCI_DEFAULT_PACKAGE).",
+          );
+        }
+        const reviews = await listReviews(client, app, {
+          translationLanguage: args.translationLanguage,
+        });
+        const filtered = reviews
+          .filter((review) => args.stars === undefined || args.stars.includes(review.stars))
+          .filter(
+            (review) => args.language === undefined || review.language === args.language,
+          )
+          .filter(
+            (review) =>
+              args.versionCode === undefined || review.versionCode === args.versionCode,
+          )
+          .filter((review) => args.unansweredOnly !== true || review.reply === null)
+          .slice(0, args.limit ?? 30);
+        return textResult(renderReviewsList(app, filtered), {
+          app,
+          count: filtered.length,
+          reviews: filtered,
+        });
+      }),
+  );
+
+  server.registerTool(
+    "reviews_summary",
+    {
+      title: "Summarize reviews",
+      description:
+        "Summarize recent reviews with the star distribution, unanswered counts and top versions and languages. Use it to see the rating mix before reading individual reviews.",
+      inputSchema: {
+        app: z
+          .string()
+          .optional()
+          .describe(
+            "Android package name, such as com.example.app. Defaults to the plugin's default package.",
+          ),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async (args) =>
+      guard(async () => {
+        const app = resolveApp(args.app, config.defaultPackage);
+        if (app === null) {
+          return errorResult(
+            "No app given. Pass app or set the default package (PCI_DEFAULT_PACKAGE).",
+          );
+        }
+        const summary = summarizeReviews(app, await listReviews(client, app));
+        return textResult(renderReviewsSummary(summary), { ...summary });
+      }),
+  );
+
+  server.registerTool(
+    "release_status",
+    {
+      title: "Release status",
+      description:
+        "Show every track with its releases, statuses, version codes and rollout percentages. Use it to check what is live or in a staged rollout.",
+      inputSchema: {
+        app: z
+          .string()
+          .optional()
+          .describe(
+            "Android package name, such as com.example.app. Defaults to the plugin's default package.",
+          ),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async (args) =>
+      guard(async () => {
+        const app = resolveApp(args.app, config.defaultPackage);
+        if (app === null) {
+          return errorResult(
+            "No app given. Pass app or set the default package (PCI_DEFAULT_PACKAGE).",
+          );
+        }
+        const tracks = await getTracks(client, app);
+        return textResult(renderReleaseStatus(app, tracks), { app, tracks });
+      }),
+  );
+
+  server.registerTool(
+    "review_reply",
+    {
+      title: "Reply to a review",
+      description:
+        "Post or update the public developer reply to one review and return the posted reply. Use it only after the user approves the exact text and write actions are enabled.",
+      inputSchema: {
+        app: z
+          .string()
+          .optional()
+          .describe(
+            "Android package name, such as com.example.app. Defaults to the plugin's default package.",
+          ),
+        reviewId: z
+          .string()
+          .min(1)
+          .describe("Review id from reviews_list, such as gp:AOqpTOH... . Required."),
+        text: z
+          .string()
+          .min(1)
+          .max(350)
+          .describe("Public reply text, 1 to 350 characters."),
+      },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: false,
+        openWorldHint: true,
+      },
+    },
+    async (args) =>
+      guard(async () => {
+        if (!config.enableWrites) {
+          return errorResult(
+            "Write actions are disabled. Turn on 'Enable write actions' in the plugin settings.",
+          );
+        }
+        const app = resolveApp(args.app, config.defaultPackage);
+        if (app === null) {
+          return errorResult(
+            "No app given. Pass app or set the default package (PCI_DEFAULT_PACKAGE).",
+          );
+        }
+        const posted = await replyToReview(client, app, args.reviewId, args.text);
+        const lines = [`Reply posted to review ${posted.reviewId} on ${app}.`];
+        if (posted.lastModified !== null) {
+          lines.push("", `Posted at ${posted.lastModified}.`);
+        }
+        lines.push("", `> ${posted.text}`);
+        return textResult(lines.join("\n"), { app, ...posted });
+      }),
+  );
+
+  server.registerTool(
+    "rollout_update",
+    {
+      title: "Update a rollout",
+      description:
+        "Change the user fraction, halt, resume or complete the active release on a track. Use it only when the user asks for the change and write actions are enabled.",
+      inputSchema: {
+        app: z
+          .string()
+          .optional()
+          .describe(
+            "Android package name, such as com.example.app. Defaults to the plugin's default package.",
+          ),
+        track: z
+          .string()
+          .default("production")
+          .describe("Track id to change, such as production or beta. Defaults to production."),
+        action: z
+          .enum(["set_fraction", "halt", "resume", "complete"])
+          .describe(
+            "Rollout change to apply: set_fraction, halt, resume or complete.",
+          ),
+        fraction: z
+          .number()
+          .optional()
+          .describe(
+            "New user fraction for set_fraction, greater than 0 and less than 1, such as 0.1. Required for set_fraction.",
+          ),
+      },
+      annotations: {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: false,
+        openWorldHint: true,
+      },
+    },
+    async (args) =>
+      guard(async () => {
+        if (!config.enableWrites) {
+          return errorResult(
+            "Write actions are disabled. Turn on 'Enable write actions' in the plugin settings.",
+          );
+        }
+        const app = resolveApp(args.app, config.defaultPackage);
+        if (app === null) {
+          return errorResult(
+            "No app given. Pass app or set the default package (PCI_DEFAULT_PACKAGE).",
+          );
+        }
+        const track = args.track ?? "production";
+        const change = await updateRollout(client, app, {
+          track,
+          action: args.action,
+          fraction: args.fraction,
+        });
+        const lines = [
+          `# Rollout ${args.action} on ${app} (${track})`,
+          "",
+          "| | Status | Rollout | Version codes |",
+          "| --- | --- | ---: | --- |",
+          `| Before | ${change.before.status} | ${rolloutPercent(
+            change.before.status,
+            change.before.userFraction,
+          )} | ${change.before.versionCodes.length === 0 ? "—" : change.before.versionCodes.join(", ")} |`,
+          `| After | ${change.after.status} | ${rolloutPercent(
+            change.after.status,
+            change.after.userFraction,
+          )} | ${change.after.versionCodes.length === 0 ? "—" : change.after.versionCodes.join(", ")} |`,
+        ];
+        return textResult(lines.join("\n"), {
+          app,
+          track,
+          action: args.action,
+          before: change.before,
+          after: change.after,
+        });
+      }),
+  );
+
+  server.registerTool(
+    "release_watch_set",
+    {
+      title: "Watch a release",
+      description:
+        "Save a release to watch in watch.json so the background monitor checks it hourly. Use it after asking the user to keep watching a rollout.",
+      inputSchema: {
+        app: z
+          .string()
+          .optional()
+          .describe(
+            "Android package name, such as com.example.app. Defaults to the plugin's default package.",
+          ),
+        versionCode: z
+          .number()
+          .int()
+          .describe("Version code of the release to watch, such as 1252. Required."),
+        previousVersionCode: z
+          .number()
+          .int()
+          .optional()
+          .describe(
+            "Version code to compare against, usually the last stable release, such as 1250. Defaults to no comparison.",
+          ),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async (args) =>
+      guard(async () => {
+        const app = resolveApp(args.app, config.defaultPackage);
+        if (app === null) {
+          return errorResult(
+            "No app given. Pass app or set the default package (PCI_DEFAULT_PACKAGE).",
+          );
+        }
+        const watch: WatchFile = {
+          app,
+          versionCode: args.versionCode,
+          previousVersionCode: args.previousVersionCode ?? null,
+          keyFile: config.keyFile,
+          startedAt: clock().toISOString(),
+        };
+        const file = watchPath(config);
+        mkdirSync(path.dirname(file), { recursive: true });
+        writeFileSync(file, `${JSON.stringify(watch, null, 2)}\n`, { mode: 0o600 });
+        chmodSync(file, 0o600);
+        const comparedWith =
+          watch.previousVersionCode === null ? "" : ` against v${watch.previousVersionCode}`;
+        return textResult(`Watching ${app} v${watch.versionCode}${comparedWith}.`, { watch });
+      }),
+  );
+
+  server.registerTool(
+    "release_watch_clear",
+    {
+      title: "Clear the release watch",
+      description:
+        "Remove the saved release watch so the background monitor stops checking. Use it when a rollout completes or the user stops watching.",
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async () =>
+      guard(async () => {
+        rmSync(watchPath(config), { force: true });
+        return textResult("Release watch cleared.", { cleared: true });
       }),
   );
 

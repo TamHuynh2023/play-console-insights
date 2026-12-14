@@ -1,0 +1,252 @@
+{
+  "reviews": [
+    {
+      "reviewId": "review-1",
+      "authorName": "Alice",
+      "comments": [
+        {
+          "userComment": {
+            "text": "Fast, clean and exactly what I needed. The new update is great.",
+            "lastModified": { "seconds": "1796169600", "nanos": 0 },
+            "starRating": 5,
+            "reviewerLanguage": "en",
+            "device": "Pixel 8",
+            "androidOsVersion": 35,
+            "appVersionCode": 1252,
+            "appVersionName": "1.25.2",
+            "thumbsUpCount": 4
+          }
+        },
+        {
+          "developerComment": {
+            "text": "Thanks for the kind words, Alice!",
+            "lastModified": { "seconds": "1796342400", "nanos": 0 }
+          }
+        }
+      ]
+    },
+    {
+      "reviewId": "review-2",
+      "authorName": "Ben",
+      "comments": [
+        {
+          "userComment": {
+            "text": "Gute App, aber der Start dauert manchmal etwas zu lange.",
+            "lastModified": { "seconds": "1796256000", "nanos": 0 },
+            "starRating": 4,
+            "reviewerLanguage": "de",
+            "device": "Galaxy S24",
+            "androidOsVersion": 34,
+            "appVersionCode": 1252,
+            "appVersionName": "1.25.2",
+            "thumbsUpCount": 1
+          }
+        }
+      ]
+    },
+    {
+      "reviewId": "review-3",
+      "authorName": "Cara",
+      "comments": [
+        {
+          "userComment": {
+            "text": "It works, but the widget still does not refresh on its own.",
+            "lastModified": { "seconds": "1796342400", "nanos": 0 },
+            "starRating": 3,
+            "reviewerLanguage": "en",
+            "device": "Pixel 7",
+            "androidOsVersion": 34,
+            "appVersionCode": 1250,
+            "appVersionName": "1.25.0",
+            "thumbsUpCount": 0
+          }
+        }
+      ]
+    },
+    {
+      "reviewId": "review-4",
+      "authorName": "Dieter",
+      "comments": [
+        {
+          "userComment": {
+            "text": "Seit dem letzten Update stürzt die App beim Anmelden ab.",
+            "lastModified": { "seconds": "1796428800", "nanos": 0 },
+            "starRating": 2,
+            "reviewerLanguage": "de",
+            "device": "Xperia 5",
+            "androidOsVersion": 33,
+            "appVersionCode": 1240,
+            "appVersionName": "1.24.0",
+            "thumbsUpCount": 2
+          }
+        }
+      ]
+    },
+    {
+      "reviewId": "review-5",
+      "authorName": "Eve",
+      "comments": [
+        {
+          "userComment": {
+            "text": "Crashes every time I open a notification. Please fix this.",
+            "lastModified": { "seconds": "1796515200", "nanos": 0 },
+            "starRating": 1,
+            "reviewerLanguage": "en",
+            "device": "moto g",
+            "androidOsVersion": 31,
+            "appVersionCode": 1240,
+            "appVersionName": "1.24.0",
+            "thumbsUpCount": 7
+          }
+        },
+        {
+          "developerComment": {
+            "text": "Sorry about that, we are fixing it in 1.25.1.",
+            "lastModified": { "seconds": "1796601600", "nanos": 0 }
+          }
+        }
+      ]
+    },
+    {
+      "reviewId": "review-6",
+      "authorName": "Frieda",
+      "comments": [
+        {
+          "userComment": {
+            "text": "Übersichtlich und schnell, genau richtig für mich.",
+            "lastModified": { "seconds": "1796601600", "nanos": 0 },
+            "starRating": 5,
+            "reviewerLanguage": "de",
+            "device": "Pixel 6a",
+            "androidOsVersion": 33,
+            "appVersionCode": 1250,
+            "appVersionName": "1.25.0",
+            "thumbsUpCount": 3
+          }
+        }
+      ]
+    },
+    {
+      "reviewId": "review-7",
+      "authorName": "Gina",
+      "comments": [
+        {
+          "userComment": {
+            "text": "Good update, though dark mode still has a few rough edges.",
+            "lastModified": { "seconds": "1796688000", "nanos": 0 },
+            "starRating": 4,
+            "reviewerLanguage": "en",
+            "device": "Galaxy A54",
+            "androidOsVersion": 34,
+            "appVersionCode": 1252,
+            "appVersionName": "1.25.2",
+            "thumbsUpCount": 1
+          }
+        }
+      ]
+    },
+    {
+      "reviewId": "review-8",
+      "authorName": "Hans",
+      "comments": [
+        {
+          "userComment": {
+            "text": "Die Benachrichtigungen kommen manchmal doppelt an.",
+            "lastModified": { "seconds": "1796774400", "nanos": 0 },
+            "starRating": 3,
+            "reviewerLanguage": "de",
+            "device": "OnePlus 9",
+            "androidOsVersion": 30,
+            "appVersionCode": 1240,
+            "appVersionName": "1.24.0",
+            "thumbsUpCount": 0
+          }
+        },
+        {
+          "developerComment": {
+            "text": "Danke für das Feedback, wir prüfen die Benachrichtigungen.",
+            "lastModified": { "seconds": "1796860800", "nanos": 0 }
+          }
+        }
+      ]
+    },
+    {
+      "reviewId": "review-9",
+      "authorName": "Ivy",
+      "comments": [
+        {
+          "userComment": {
+            "text": "The search takes forever after the latest release.",
+            "lastModified": { "seconds": "1796860800", "nanos": 0 },
+            "starRating": 2,
+            "reviewerLanguage": "en",
+            "device": "Pixel 5",
+            "androidOsVersion": 31,
+            "appVersionCode": 1250,
+            "appVersionName": "1.25.0",
+            "thumbsUpCount": 5
+          }
+        }
+      ]
+    },
+    {
+      "reviewId": "review-10",
+      "authorName": "Jonas",
+      "comments": [
+        {
+          "userComment": {
+            "text": "Absturz beim Teilen eines Artikels, das passiert jetzt jedes Mal.",
+            "lastModified": { "seconds": "1796947200", "nanos": 0 },
+            "starRating": 1,
+            "reviewerLanguage": "de",
+            "device": "Galaxy S21",
+            "androidOsVersion": 33,
+            "appVersionCode": 1252,
+            "appVersionName": "1.25.2",
+            "thumbsUpCount": 2
+          }
+        }
+      ]
+    },
+    {
+      "reviewId": "review-11",
+      "authorName": "Kim",
+      "comments": [
+        {
+          "userComment": {
+            "text": "Simple, reliable and no ads. Five stars from me.",
+            "lastModified": { "seconds": "1797033600", "nanos": 0 },
+            "starRating": 5,
+            "reviewerLanguage": "en",
+            "device": "Pixel 4a",
+            "androidOsVersion": 30,
+            "appVersionCode": 1240,
+            "appVersionName": "1.24.0",
+            "thumbsUpCount": 9
+          }
+        }
+      ]
+    },
+    {
+      "reviewId": "review-12",
+      "authorName": "Lena",
+      "comments": [
+        {
+          "userComment": {
+            "text": "Login loop after the update, I cannot get past the welcome screen.",
+            "lastModified": { "seconds": "1797120000", "nanos": 0 },
+            "starRating": 1,
+            "reviewerLanguage": "en",
+            "device": "Galaxy Z Flip",
+            "androidOsVersion": 34,
+            "appVersionCode": 1250,
+            "appVersionName": "1.25.0",
+            "thumbsUpCount": 4
+          }
+        }
+      ]
+    }
+  ],
+  "tokenPagination": { "nextPageToken": "" },
+  "pageInfo": { "totalResults": 12, "resultPerPage": 100, "startIndex": 0 }
+}

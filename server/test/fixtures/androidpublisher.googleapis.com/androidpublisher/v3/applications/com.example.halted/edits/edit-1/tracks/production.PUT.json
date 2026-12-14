@@ -1,0 +1,20 @@
+{
+  "track": "production",
+  "releases": [
+    {
+      "name": "1.25.2",
+      "status": "halted",
+      "versionCodes": ["1252"],
+      "userFraction": 0.2,
+      "releaseNotes": [
+        { "language": "en-US", "text": "Faster search and a refreshed dark mode." }
+      ]
+    },
+    {
+      "name": "1.25.0",
+      "status": "completed",
+      "versionCodes": ["1250"],
+      "releaseNotes": []
+    }
+  ]
+}

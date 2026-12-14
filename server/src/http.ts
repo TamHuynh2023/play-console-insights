@@ -3,7 +3,7 @@ import path from "node:path";
 import { ServiceAccountTokenSource } from "./auth.js";
 import type { Config } from "./config.js";
 
-export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH";
+export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 export type GoogleRequest = {
   method: HttpMethod;
@@ -220,6 +220,9 @@ export class FixtureClient implements GoogleClient {
           throw error;
         }
       }
+    }
+    if (req.method === "DELETE") {
+      return undefined as T;
     }
     throw new PlayApiError(
       404,

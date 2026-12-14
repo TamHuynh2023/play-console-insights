@@ -89,7 +89,7 @@ type SyncData = {
 };
 
 describe("play-console-insights tools", () => {
-  it("registers every tool as read-only and open-world", async () => {
+  it("registers every tool with the right annotations", async () => {
     const { client, close } = await harness();
     try {
       const listing = await client.listTools();
@@ -97,15 +97,32 @@ describe("play-console-insights tools", () => {
         "apps_list",
         "kpi_catalog",
         "kpi_query",
+        "release_status",
+        "release_watch_clear",
+        "release_watch_set",
         "reports_sync",
+        "review_reply",
+        "reviews_list",
+        "reviews_summary",
+        "rollout_update",
         "vitals_anomalies",
         "vitals_top_issues",
       ]);
+      const writeTools = new Set(["review_reply", "rollout_update"]);
       for (const tool of listing.tools) {
-        expect(tool.annotations).toMatchObject({
-          readOnlyHint: true,
-          openWorldHint: true,
-        });
+        if (writeTools.has(tool.name)) {
+          expect(tool.annotations).toMatchObject({
+            readOnlyHint: false,
+            destructiveHint: true,
+            idempotentHint: false,
+            openWorldHint: true,
+          });
+        } else {
+          expect(tool.annotations).toMatchObject({
+            readOnlyHint: true,
+            openWorldHint: true,
+          });
+        }
       }
     } finally {
       await close();

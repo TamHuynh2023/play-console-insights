@@ -38,7 +38,7 @@ const zodToJsonSchemaStub = {
 
 await build({
   plugins: [zodLocaleStub, zodToJsonSchemaStub],
-  entryPoints: [path.join(root, "src/index.ts")],
+  entryPoints: [path.join(root, "src/index.ts"), path.join(root, "src/monitor.ts")],
   outdir,
   bundle: true,
   platform: "node",
