@@ -41,6 +41,8 @@ claude plugin marketplace add TamHuynh2023/play-console-insights
 claude plugin install play-console-insights@play-console-insights
 ```
 
+To set the key while installing, add `--config service_account_key=/path/to/key.json`; otherwise run `/play-console-insights:setup` after install.
+
 It needs Node.js 22.13 or later on your machine. The plugin's MCP server runs locally, so it works in Claude Code and in Cowork sessions on your computer. It doesn't run in claude.ai chat in the browser.
 
 ## Setup
