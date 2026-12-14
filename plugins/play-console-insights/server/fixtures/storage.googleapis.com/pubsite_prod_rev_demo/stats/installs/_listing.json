@@ -1,0 +1,39 @@
+{
+  "items": [
+    {
+      "name": "stats/installs/installs_com.example.app_202611_country.csv",
+      "updated": "2026-12-04T06:15:00.000Z",
+      "size": "1204"
+    },
+    {
+      "name": "stats/installs/installs_com.example.app_202611_device.csv",
+      "updated": "2026-12-04T06:15:01.000Z",
+      "size": "988"
+    },
+    {
+      "name": "stats/installs/installs_com.example.app_202611_overview.csv",
+      "updated": "2026-12-04T06:15:02.000Z",
+      "size": "1132"
+    },
+    {
+      "name": "stats/installs/installs_com.example.app_202612_country.csv",
+      "updated": "2026-12-11T06:15:00.000Z",
+      "size": "1204"
+    },
+    {
+      "name": "stats/installs/installs_com.example.app_202612_overview.csv",
+      "updated": "2026-12-11T06:15:02.000Z",
+      "size": "1132"
+    },
+    {
+      "name": "stats/installs/installs_com.example.app_202609_overview.csv",
+      "updated": "2026-10-04T06:15:02.000Z",
+      "size": "1100"
+    },
+    {
+      "name": "stats/installs/installs_com.example.other_202612_overview.csv",
+      "updated": "2026-12-11T06:15:02.000Z",
+      "size": "1090"
+    }
+  ]
+}

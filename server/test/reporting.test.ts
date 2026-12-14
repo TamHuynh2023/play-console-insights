@@ -24,6 +24,11 @@ class MockClient implements GoogleClient {
     const index = Math.min(this.requests.length - 1, this.responses.length - 1);
     return this.responses[index] as T;
   }
+
+  async requestBytes(req: GoogleRequest): Promise<Uint8Array> {
+    this.requests.push(req);
+    throw new Error("requestBytes is not used in these tests.");
+  }
 }
 
 type RecordedBody = {

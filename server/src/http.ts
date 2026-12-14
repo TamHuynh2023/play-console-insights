@@ -14,6 +14,7 @@ export type GoogleRequest = {
 
 export interface GoogleClient {
   request<T>(req: GoogleRequest): Promise<T>;
+  requestBytes(req: GoogleRequest): Promise<Uint8Array>;
 }
 
 export class PlayApiError extends Error {
@@ -86,25 +87,30 @@ export class AuthedClient implements GoogleClient {
       scopes: [
         "https://www.googleapis.com/auth/playdeveloperreporting",
         "https://www.googleapis.com/auth/androidpublisher",
+        "https://www.googleapis.com/auth/devstorage.read_only",
       ],
     });
+  }
+
+  private async accessToken(): Promise<string> {
+    let token: string | null | undefined;
+    try {
+      token = await this.auth.getAccessToken();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Could not obtain an access token.";
+      throw new PlayApiError(401, message, hintForStatus(401));
+    }
+
+    if (token === null || token === undefined || token === "") {
+      throw new PlayApiError(401, "Could not obtain an access token.", hintForStatus(401));
+    }
+    return token;
   }
 
   async request<T>(req: GoogleRequest): Promise<T> {
     const url = buildUrl(req.url, req.query);
     for (let attempt = 0; attempt < 2; attempt += 1) {
-      let token: string | null | undefined;
-      try {
-        token = await this.auth.getAccessToken();
-      } catch (error) {
-        const message = error instanceof Error ? error.message : "Could not obtain an access token.";
-        throw new PlayApiError(401, message, hintForStatus(401));
-      }
-
-      if (token === null || token === undefined || token === "") {
-        throw new PlayApiError(401, "Could not obtain an access token.", hintForStatus(401));
-      }
-
+      const token = await this.accessToken();
       const headers: Record<string, string> = { authorization: `Bearer ${token}` };
       if (req.body !== undefined) {
         headers["content-type"] = "application/json";
@@ -134,10 +140,62 @@ export class AuthedClient implements GoogleClient {
 
     throw new PlayApiError(500, "Google Play API request failed after a retry.", hintForStatus(500));
   }
+
+  async requestBytes(req: GoogleRequest): Promise<Uint8Array> {
+    const url = buildUrl(req.url, req.query);
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      const token = await this.accessToken();
+      const response = await fetch(url, {
+        method: req.method,
+        headers: { authorization: `Bearer ${token}` },
+      });
+
+      if ((response.status === 429 || response.status >= 500) && attempt === 0) {
+        await delay(1000);
+        continue;
+      }
+
+      if (!response.ok) {
+        throw await buildApiError(response);
+      }
+
+      return new Uint8Array(await response.arrayBuffer());
+    }
+
+    throw new PlayApiError(500, "Google Play API request failed after a retry.", hintForStatus(500));
+  }
 }
 
 function hasErrnoCode(error: unknown, code: string): boolean {
   return isRecord(error) && error.code === code;
+}
+
+function jsonFixturePath(dir: string, method: string, url: URL): string {
+  const relativePath = `${url.pathname.replace(/^\//, "")}.${method}.json`.replace(/:/g, "__");
+  return path.join(dir, url.hostname, relativePath);
+}
+
+function listingFixturePath(dir: string, url: URL, prefix: string): string | null {
+  const match = /^\/storage\/v1\/b\/([^/]+)\/o$/.exec(url.pathname);
+  if (match === null || match[1] === undefined) {
+    return null;
+  }
+  const bucket = decodeURIComponent(match[1]);
+  const segments = prefix.split("/").filter((segment) => segment !== "");
+  return path.join(dir, url.hostname, bucket, ...segments, "_listing.json");
+}
+
+function downloadFixturePath(dir: string, url: URL): string | null {
+  if (url.hostname !== "storage.googleapis.com") {
+    return null;
+  }
+  const match = /^\/storage\/v1\/b\/([^/]+)\/o\/(.+)$/.exec(url.pathname);
+  if (match === null || match[1] === undefined || match[2] === undefined) {
+    return null;
+  }
+  const bucket = decodeURIComponent(match[1]);
+  const objectName = decodeURIComponent(match[2]);
+  return path.join(dir, url.hostname, bucket, ...objectName.split("/"));
 }
 
 export class FixtureClient implements GoogleClient {
@@ -151,11 +209,44 @@ export class FixtureClient implements GoogleClient {
   async request<T>(req: GoogleRequest): Promise<T> {
     this.calls.push(req);
     const url = new URL(req.url);
-    const relativePath = `${url.pathname.replace(/^\//, "")}.${req.method}.json`.replace(/:/g, "__");
-    const file = path.join(this.dir, url.hostname, relativePath);
-    let text: string;
+    const candidates = [jsonFixturePath(this.dir, req.method, url)];
+    const prefix = req.query?.prefix;
+    if (typeof prefix === "string") {
+      const listing = listingFixturePath(this.dir, url, prefix);
+      if (listing !== null) {
+        candidates.push(listing);
+      }
+    }
+
+    for (const file of candidates) {
+      try {
+        return JSON.parse(await readFile(file, "utf8")) as T;
+      } catch (error) {
+        if (!hasErrnoCode(error, "ENOENT")) {
+          throw error;
+        }
+      }
+    }
+    throw new PlayApiError(
+      404,
+      `Fixture not found for ${req.method} ${req.url}.`,
+      hintForStatus(404),
+    );
+  }
+
+  async requestBytes(req: GoogleRequest): Promise<Uint8Array> {
+    this.calls.push(req);
+    const url = new URL(req.url);
+    const file = downloadFixturePath(this.dir, url);
+    if (file === null) {
+      throw new PlayApiError(
+        404,
+        `Fixture not found for ${req.method} ${req.url}.`,
+        hintForStatus(404),
+      );
+    }
     try {
-      text = await readFile(file, "utf8");
+      return new Uint8Array(await readFile(file));
     } catch (error) {
       if (hasErrnoCode(error, "ENOENT")) {
         throw new PlayApiError(
@@ -166,12 +257,19 @@ export class FixtureClient implements GoogleClient {
       }
       throw error;
     }
-    return JSON.parse(text) as T;
   }
 }
 
 class UnconfiguredClient implements GoogleClient {
   async request<T>(_req: GoogleRequest): Promise<T> {
+    throw new PlayApiError(
+      401,
+      "No service account key configured.",
+      "No service account key configured. Run /play-console-insights:setup.",
+    );
+  }
+
+  async requestBytes(_req: GoogleRequest): Promise<Uint8Array> {
     throw new PlayApiError(
       401,
       "No service account key configured.",

@@ -1,0 +1,14 @@
+{
+  "items": [
+    {
+      "name": "stats/ratings/ratings_com.example.app_202611_overview.csv",
+      "updated": "2026-12-04T06:16:00.000Z",
+      "size": "512"
+    },
+    {
+      "name": "stats/ratings/ratings_com.example.app_202612_overview.csv",
+      "updated": "2026-12-11T06:16:00.000Z",
+      "size": "512"
+    }
+  ]
+}

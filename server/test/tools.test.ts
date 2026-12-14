@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
@@ -17,7 +20,8 @@ type Harness = {
 };
 
 async function harness(env: Record<string, string> = {}): Promise<Harness> {
-  const config = loadConfig({ PCI_FIXTURES: fixturesDir, ...env });
+  const dataDir = mkdtempSync(path.join(tmpdir(), "pci-tools-"));
+  const config = loadConfig({ PCI_FIXTURES: fixturesDir, PCI_DATA_DIR: dataDir, ...env });
   const server = createServer({
     config,
     client: new FixtureClient(fixturesDir),
@@ -32,6 +36,7 @@ async function harness(env: Record<string, string> = {}): Promise<Harness> {
     close: async () => {
       await client.close();
       await server.close();
+      rmSync(dataDir, { recursive: true, force: true });
     },
   };
 }
@@ -58,13 +63,28 @@ type KpiQueryStructured = {
   granularity: string;
   freshness: Record<string, string | null>;
   kpis: Array<{
-    summary: { kpi: string; status: string; trend: string };
-    series: unknown[];
+    summary: {
+      kpi: string;
+      status: string;
+      trend: string;
+      total: number | null;
+    };
+    series: Array<{ date: string; value: number; currency?: string }>;
+    message?: string;
     breakdown?: Array<{
       value: string;
       summary: { status: string; average: number | null; deltaPct: number | null };
     }>;
   }>;
+};
+
+type SyncData = {
+  downloaded: number;
+  skipped: number;
+  points: number;
+  warnings: string[];
+  apps: string[];
+  coverage: Array<{ app: string; kpi: string; from: string; to: string; points: number }>;
 };
 
 describe("play-console-insights tools", () => {
@@ -76,6 +96,7 @@ describe("play-console-insights tools", () => {
         "apps_list",
         "kpi_catalog",
         "kpi_query",
+        "reports_sync",
         "vitals_anomalies",
         "vitals_top_issues",
       ]);
@@ -250,6 +271,108 @@ describe("play-console-insights tools", () => {
         value: 0.0122,
       });
       expect(textOf(result)).toContain("1.22%");
+    } finally {
+      await close();
+    }
+  });
+
+  it("shows the reports_sync hint when no bucket is configured", async () => {
+    const { client, close } = await harness();
+    try {
+      const result = await callTool(client, "reports_sync", {});
+      expect(result.isError).toBe(true);
+      expect(textOf(result)).toContain("Reports bucket");
+    } finally {
+      await close();
+    }
+  });
+
+  it("asks for reports_sync when a report KPI has no stored points", async () => {
+    const { client, close } = await harness({ PCI_GCS_BUCKET: "pubsite_prod_rev_demo" });
+    try {
+      const result = await callTool(client, "kpi_query", {
+        app: "com.example.app",
+        kpis: ["daily_user_installs"],
+      });
+      expect(result.isError).toBeFalsy();
+      expect(textOf(result)).toContain("reports_sync");
+      const structured = result.structuredContent as KpiQueryStructured;
+      expect(structured.kpis[0]?.summary.status).toBe("no_data");
+      expect(structured.kpis[0]?.message).toContain("reports_sync");
+    } finally {
+      await close();
+    }
+  });
+
+  it("syncs reports and queries installs and revenue totals", async () => {
+    const { client, close } = await harness({ PCI_GCS_BUCKET: "pubsite_prod_rev_demo" });
+    try {
+      const sync = await callTool(client, "reports_sync", {
+        app: "com.example.app",
+        months: 3,
+      });
+      expect(sync.isError).toBeFalsy();
+      const syncData = sync.structuredContent as SyncData;
+      expect(syncData.downloaded).toBe(9);
+      expect(syncData.apps).toEqual(["com.example.app"]);
+      expect(textOf(sync)).toContain("| App | KPI | From | To | Points |");
+
+      const second = await callTool(client, "reports_sync", {
+        app: "com.example.app",
+        months: 3,
+      });
+      expect((second.structuredContent as SyncData).skipped).toBe(9);
+
+      const installs = await callTool(client, "kpi_query", {
+        app: "com.example.app",
+        kpis: ["daily_user_installs"],
+        from: "2026-11-01",
+        to: "2026-12-07",
+      });
+      expect(installs.isError).toBeFalsy();
+      const installsData = installs.structuredContent as KpiQueryStructured;
+      expect(installsData.kpis[0]?.summary.total).toBe(1871);
+      expect(textOf(installs)).toContain("1,871");
+
+      const revenue = await callTool(client, "kpi_query", {
+        app: "com.example.app",
+        kpis: ["revenue_net"],
+        from: "2026-11-01",
+        to: "2026-11-30",
+      });
+      expect(revenue.isError).toBeFalsy();
+      const revenueData = revenue.structuredContent as KpiQueryStructured;
+      expect(revenueData.kpis[0]?.summary.total).toBeCloseTo(5.25, 10);
+      expect(revenueData.kpis[0]?.series[0]?.currency).toBe("USD");
+      expect(textOf(revenue)).toContain("5.25 USD");
+    } finally {
+      await close();
+    }
+  });
+
+  it("rejects a breakdown a KPI does not support", async () => {
+    const { client, close } = await harness();
+    try {
+      const result = await callTool(client, "kpi_query", {
+        app: "com.example.app",
+        kpis: ["daily_user_installs"],
+        breakdown: "versionCode",
+      });
+      expect(result.isError).toBe(true);
+      expect(textOf(result)).toContain("does not support breakdown");
+    } finally {
+      await close();
+    }
+  });
+
+  it("lists report KPIs with their source and dimensions", async () => {
+    const { client, close } = await harness();
+    try {
+      const result = await callTool(client, "kpi_catalog", { source: "gcs_finance" });
+      expect(result.isError).toBeFalsy();
+      expect(textOf(result)).toContain("revenue_net");
+      expect(textOf(result)).toContain("gcs_finance");
+      expect(textOf(result)).toContain("country");
     } finally {
       await close();
     }

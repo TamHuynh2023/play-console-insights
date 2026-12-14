@@ -7,6 +7,7 @@ export type KpiPoint = {
   value: number;
   dims: Record<string, string>;
   users?: number;
+  currency?: string;
 };
 
 export type KpiSummary = {
@@ -14,6 +15,7 @@ export type KpiSummary = {
   unit: Unit;
   latest: number | null;
   average: number | null;
+  total: number | null;
   previousAverage: number | null;
   delta: number | null;
   deltaPct: number | null;
@@ -47,6 +49,16 @@ function average(points: KpiPoint[], unit: Unit): number | null {
   }
   const weightedTotal = points.reduce((sum, point) => sum + point.value * (point.users ?? 0), 0);
   return weightedTotal / totalUsers;
+}
+
+function total(points: KpiPoint[], unit: Unit): number | null {
+  if (unit !== "count" && unit !== "currency") {
+    return null;
+  }
+  if (points.length === 0) {
+    return null;
+  }
+  return points.reduce((sum, point) => sum + point.value, 0);
 }
 
 function latestPoint(points: KpiPoint[]): KpiPoint | null {
@@ -98,6 +110,7 @@ export function summarize(def: KpiDef, current: KpiPoint[], previous: KpiPoint[]
     unit: def.unit,
     latest: latest?.value ?? null,
     average: currentAverage,
+    total: total(currentOverall, def.unit),
     previousAverage,
     delta,
     deltaPct,

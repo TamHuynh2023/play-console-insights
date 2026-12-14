@@ -8,11 +8,13 @@ describe("loadConfig", () => {
       PCI_GCS_BUCKET: "${user_config.reports_bucket}",
       PCI_DEFAULT_PACKAGE: "${user_config.default_package}",
       PCI_FIXTURES: "",
+      PCI_DATA_DIR: "${CLAUDE_PLUGIN_DATA}",
     });
     expect(config.keyFile).toBeNull();
     expect(config.reportsBucket).toBeNull();
     expect(config.defaultPackage).toBeNull();
     expect(config.fixturesDir).toBeNull();
+    expect(config.dataDir).toBeNull();
   });
 
   it("keeps real values", () => {
@@ -21,11 +23,13 @@ describe("loadConfig", () => {
       PCI_GCS_BUCKET: "pubsite_prod_rev_0123456789",
       PCI_DEFAULT_PACKAGE: "com.example.app",
       PCI_FIXTURES: "/fixtures",
+      PCI_DATA_DIR: "/data",
     });
     expect(config.keyFile).toBe("/keys/service-account.json");
     expect(config.reportsBucket).toBe("pubsite_prod_rev_0123456789");
     expect(config.defaultPackage).toBe("com.example.app");
     expect(config.fixturesDir).toBe("/fixtures");
+    expect(config.dataDir).toBe("/data");
   });
 
   it("enables writes only for the exact value true", () => {

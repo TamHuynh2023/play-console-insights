@@ -1,3 +1,5 @@
+import { homedir } from "node:os";
+import path from "node:path";
 import { z } from "zod";
 
 export type Config = {
@@ -6,6 +8,7 @@ export type Config = {
   defaultPackage: string | null;
   enableWrites: boolean;
   fixturesDir: string | null;
+  dataDir: string | null;
 };
 
 const rawConfigSchema = z.object({
@@ -14,6 +17,7 @@ const rawConfigSchema = z.object({
   PCI_DEFAULT_PACKAGE: z.string().optional(),
   PCI_ENABLE_WRITES: z.string().optional(),
   PCI_FIXTURES: z.string().optional(),
+  PCI_DATA_DIR: z.string().optional(),
 });
 
 const unsubstituted = /^\$\{[^}]+\}$/;
@@ -36,6 +40,7 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     PCI_DEFAULT_PACKAGE: env.PCI_DEFAULT_PACKAGE,
     PCI_ENABLE_WRITES: env.PCI_ENABLE_WRITES,
     PCI_FIXTURES: env.PCI_FIXTURES,
+    PCI_DATA_DIR: env.PCI_DATA_DIR,
   });
 
   return {
@@ -44,5 +49,12 @@ export function loadConfig(env: NodeJS.ProcessEnv): Config {
     defaultPackage: clean(raw.PCI_DEFAULT_PACKAGE),
     enableWrites: raw.PCI_ENABLE_WRITES === "true",
     fixturesDir: clean(raw.PCI_FIXTURES),
+    dataDir: clean(raw.PCI_DATA_DIR),
   };
+}
+
+export const DEFAULT_DATA_DIR = path.join(homedir(), ".play-console-insights");
+
+export function resolveDataDir(config: Config): string {
+  return config.dataDir ?? DEFAULT_DATA_DIR;
 }

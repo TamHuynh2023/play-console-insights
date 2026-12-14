@@ -1,0 +1,14 @@
+{
+  "items": [
+    {
+      "name": "stats/store_performance/store_performance_com.example.app_202611_country.csv",
+      "updated": "2026-12-04T06:17:00.000Z",
+      "size": "890"
+    },
+    {
+      "name": "stats/store_performance/store_performance_com.example.app_202612_country.csv",
+      "updated": "2026-12-11T06:17:00.000Z",
+      "size": "890"
+    }
+  ]
+}

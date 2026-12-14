@@ -2,13 +2,13 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import {
+  BREAKDOWN_DIMENSIONS,
   KPI_CATALOG,
-  REPORTING_DIMENSIONS,
   getKpi,
   type KpiDef,
   type Unit,
 } from "./catalog.js";
-import type { Config } from "./config.js";
+import { resolveDataDir, type Config } from "./config.js";
 import { formatValue } from "./format.js";
 import { PlayApiError, type GoogleClient } from "./http.js";
 import { summarize, type KpiPoint, type KpiSummary } from "./kpi.js";
@@ -26,6 +26,8 @@ import {
   type Freshness,
   type Granularity,
 } from "./reporting.js";
+import { syncReports } from "./reports.js";
+import { openStore } from "./store.js";
 
 export type ServerDeps = {
   config: Config;
@@ -43,6 +45,7 @@ type KpiResult = {
   summary: KpiSummary;
   series: KpiPoint[];
   breakdown?: KpiBreakdown[];
+  message?: string;
 };
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -80,8 +83,37 @@ function cell(value: string): string {
   return value.replaceAll("|", "\\|").replaceAll("\n", " ");
 }
 
-function formatted(unit: Unit, value: number | null): string {
-  return value === null ? "—" : formatValue(unit, value);
+function formatted(unit: Unit, value: number | null, currency?: string | null): string {
+  return value === null ? "—" : formatValue(unit, value, currency);
+}
+
+function seriesCurrency(series: KpiPoint[]): string | null {
+  for (const point of series) {
+    if (point.currency !== undefined && point.currency !== "") {
+      return point.currency;
+    }
+  }
+  return null;
+}
+
+function showTotal(unit: Unit): boolean {
+  return unit === "count" || unit === "currency";
+}
+
+function missingReportMessage(
+  def: KpiDef,
+  app: string,
+  from: string,
+  to: string,
+  bucket: string | null,
+): string {
+  const lines = [
+    `No stored data for ${def.id} for ${app} between ${from} and ${to}. Run reports_sync to download the Play Console monthly reports.`,
+  ];
+  if (bucket === null) {
+    lines.push("Set the Reports bucket in the plugin settings (PCI_GCS_BUCKET) first.");
+  }
+  return lines.join(" ");
 }
 
 function formattedDelta(deltaPct: number | null): string {
@@ -168,7 +200,7 @@ function renderKpiQueryText(
   clampedTo: string | null,
 ): string {
   const lines: string[] = [
-    `# Vitals KPIs for ${app}`,
+    `# Play KPIs for ${app}`,
     "",
     `${from} to ${to} (${granularity})`,
   ];
@@ -181,28 +213,40 @@ function renderKpiQueryText(
   if (freshnessParts.length > 0) {
     lines.push(`Freshness (latest end date): ${freshnessParts.join(", ")}`);
   }
+  const withTotal = results.some((result) => showTotal(result.def.unit));
   lines.push(
     "",
-    "| KPI | Latest | Average | Previous | Δ | Trend | Status | Threshold |",
-    "| --- | ---: | ---: | ---: | ---: | --- | --- | ---: |",
+    withTotal
+      ? "| KPI | Latest | Average | Total | Previous | Δ | Trend | Status | Threshold |"
+      : "| KPI | Latest | Average | Previous | Δ | Trend | Status | Threshold |",
+    withTotal
+      ? "| --- | ---: | ---: | ---: | ---: | ---: | --- | --- | ---: |"
+      : "| --- | ---: | ---: | ---: | ---: | --- | --- | ---: |",
   );
   for (const result of results) {
     const { def, summary } = result;
+    const currency = seriesCurrency(result.series);
+    const totalCell = withTotal
+      ? ` ${formatted(def.unit, summary.total, currency)} |`
+      : "";
     lines.push(
-      `| ${cell(def.label)} | ${formatted(def.unit, summary.latest)} | ${formatted(
+      `| ${cell(def.label)} | ${formatted(def.unit, summary.latest, currency)} | ${formatted(
         def.unit,
         summary.average,
-      )} | ${formatted(def.unit, summary.previousAverage)} | ${formattedDelta(
+        currency,
+      )} |${totalCell} ${formatted(def.unit, summary.previousAverage, currency)} | ${formattedDelta(
         summary.deltaPct,
       )} | ${summary.trend} | ${summary.status} | ${formatted(
         def.unit,
         summary.threshold,
+        currency,
       )} |`,
     );
   }
 
   for (const result of results) {
     const { def, series } = result;
+    const currency = seriesCurrency(series);
     lines.push("", `## ${def.label} (${def.id})`, "");
     if (breakdown !== undefined && result.breakdown !== undefined) {
       lines.push(
@@ -211,22 +255,24 @@ function renderKpiQueryText(
       );
       for (const entry of result.breakdown) {
         lines.push(
-          `| ${cell(entry.value)} | ${formatted(def.unit, entry.summary.average)} | ${formattedDelta(
-            entry.summary.deltaPct,
-          )} | ${entry.summary.status} |`,
+          `| ${cell(entry.value)} | ${formatted(
+            def.unit,
+            entry.summary.average,
+            currency,
+          )} | ${formattedDelta(entry.summary.deltaPct)} | ${entry.summary.status} |`,
         );
       }
       lines.push("");
     }
     const points = series.slice(-14);
     if (points.length === 0) {
-      lines.push("No data.");
+      lines.push(result.message ?? "No data.");
       continue;
     }
     lines.push("| Date | Value | Users | Dimensions |", "| --- | ---: | ---: | --- |");
     for (const point of points) {
       lines.push(
-        `| ${point.date} | ${formatValue(def.unit, point.value)} | ${formatted(
+        `| ${point.date} | ${formatValue(def.unit, point.value, point.currency)} | ${formatted(
           "count",
           point.users ?? null,
         )} | ${cell(dimensionsLabel(point.dims))} |`,
@@ -265,33 +311,38 @@ export function createServer({ config, client, now }: ServerDeps): McpServer {
     "kpi_catalog",
     {
       title: "KPI catalog",
-      description: "List the Android vitals KPIs this server can query.",
-      inputSchema: { source: z.enum(["reporting"]).optional() },
+      description:
+        "List the Android vitals and Play Console report KPIs this server can query.",
+      inputSchema: { source: z.enum(["reporting", "gcs_stats", "gcs_finance"]).optional() },
       annotations: { readOnlyHint: true, openWorldHint: true },
     },
     async (args) =>
       guard(async () => {
         const catalog =
-          args.source === "reporting"
-            ? KPI_CATALOG.filter((def) => def.source === args.source)
-            : [...KPI_CATALOG];
+          args.source === undefined
+            ? [...KPI_CATALOG]
+            : KPI_CATALOG.filter((def) => def.source === args.source);
         const entries = catalog.map((def) => ({
           id: def.id,
           label: def.label,
+          source: def.source,
           unit: def.unit,
           granularities: def.granularities,
+          dimensions: def.dimensions,
           threshold: def.badBehaviorThreshold ?? null,
           description: def.description,
         }));
         const lines = [
           "# KPI catalog",
           "",
-          "| ID | Label | Unit | Granularities | Threshold | Description |",
-          "| --- | --- | --- | --- | --- | --- |",
+          "| ID | Label | Source | Unit | Granularities | Dimensions | Threshold | Description |",
+          "| --- | --- | --- | --- | --- | --- | --- | --- |",
         ];
         for (const def of entries) {
           lines.push(
-            `| ${def.id} | ${cell(def.label)} | ${def.unit} | ${def.granularities.join(", ")} | ${
+            `| ${def.id} | ${cell(def.label)} | ${def.source} | ${def.unit} | ${def.granularities.join(
+              ", ",
+            )} | ${def.dimensions.length === 0 ? "—" : def.dimensions.join(", ")} | ${
               def.threshold === null ? "—" : String(def.threshold)
             } | ${cell(def.description)} |`,
           );
@@ -303,16 +354,16 @@ export function createServer({ config, client, now }: ServerDeps): McpServer {
   server.registerTool(
     "kpi_query",
     {
-      title: "Query vitals KPIs",
+      title: "Query Play KPIs",
       description:
-        "Query Android vitals KPIs for an app, with period comparison and threshold status.",
+        "Query Android vitals and Play Console report KPIs for an app, with period comparison and threshold status.",
       inputSchema: {
         app: z.string().optional(),
         kpis: z.array(z.string()).min(1).max(10),
         from: z.string().regex(DATE_PATTERN).optional(),
         to: z.string().regex(DATE_PATTERN).optional(),
         granularity: z.enum(["daily", "hourly"]).default("daily"),
-        breakdown: z.enum(REPORTING_DIMENSIONS).optional(),
+        breakdown: z.enum(BREAKDOWN_DIMENSIONS).optional(),
         filter: z.object({}).catchall(z.string()).optional(),
         compare: z.boolean().default(true),
         cohort: z.enum(["OS_PUBLIC", "APP_TESTERS"]).default("OS_PUBLIC"),
@@ -347,139 +398,281 @@ export function createServer({ config, client, now }: ServerDeps): McpServer {
               )}.`,
             );
           }
-        }
-
-        const metricSets = Array.from(new Set(defs.map((def) => def.metricSet)));
-        const freshnessByMetricSet: Record<string, Freshness> = {};
-        const cutoffs: string[] = [];
-        for (const metricSet of metricSets) {
-          const freshness = await getFreshness(client, app, metricSet);
-          freshnessByMetricSet[metricSet] = freshness;
-          const cutoff = latestDataDate(freshness, granularity);
-          if (cutoff !== null) {
-            cutoffs.push(cutoff);
+          if (args.breakdown !== undefined && !def.dimensions.includes(args.breakdown)) {
+            const supported =
+              def.dimensions.length === 0 ? "none" : def.dimensions.join(", ");
+            return errorResult(
+              `KPI "${def.id}" does not support breakdown by "${args.breakdown}". Supported: ${supported}.`,
+            );
           }
         }
-        const freshnessCutoff =
-          cutoffs.length === 0
-            ? null
-            : cutoffs.reduce((left, right) => (left < right ? left : right));
-        const today = toDateString(clock());
-        const requestedTo = args.to ?? freshnessCutoff ?? today;
-        const effectiveTo =
-          freshnessCutoff !== null && requestedTo > freshnessCutoff
-            ? freshnessCutoff
-            : requestedTo;
-        const effectiveFrom = args.from ?? shiftDate(effectiveTo, -27);
+
+        const vitalsDefs = defs.filter((def) => def.source === "reporting");
+        const reportDefs = defs.filter((def) => def.source !== "reporting");
+        const freshnessOutput: Record<string, string | null> = {};
+        const cutoffs: string[] = [];
+
+        let store: ReturnType<typeof openStore> | null = null;
         try {
-          parseDate(effectiveFrom);
-          parseDate(effectiveTo);
-        } catch (error) {
-          return errorResult(error instanceof Error ? error.message : String(error));
-        }
-        if (effectiveFrom > effectiveTo) {
-          return errorResult(`from (${effectiveFrom}) must be on or before to (${effectiveTo}).`);
-        }
+          if (vitalsDefs.length > 0) {
+            const metricSets = Array.from(new Set(vitalsDefs.map((def) => def.metricSet)));
+            for (const metricSet of metricSets) {
+              const freshness = await getFreshness(client, app, metricSet);
+              freshnessOutput[metricSet] =
+                granularity === "daily" ? freshness.DAILY ?? null : freshness.HOURLY ?? null;
+              const cutoff = latestDataDate(freshness, granularity);
+              if (cutoff !== null) {
+                cutoffs.push(cutoff);
+              }
+            }
+          }
 
-        const current = inRange(
-          await queryKpis(client, {
-            app,
-            kpis: defs,
-            from: effectiveFrom,
-            to: effectiveTo,
-            granularity,
-            breakdown: args.breakdown,
-            filter: args.filter,
-            cohort,
-          }),
-          effectiveFrom,
-          effectiveTo,
-        );
+          if (reportDefs.length > 0) {
+            store = openStore(resolveDataDir(config));
+            const coverage = store.coverage(app);
+            for (const def of reportDefs) {
+              const latest = coverage.find((entry) => entry.kpi === def.id)?.to ?? null;
+              freshnessOutput[def.id] = latest;
+              if (latest !== null) {
+                cutoffs.push(latest);
+              }
+            }
+          }
 
-        let previous: KpiPoint[] = [];
-        if (compare) {
-          const length = daysBetween(effectiveFrom, effectiveTo) + 1;
-          const previousTo = shiftDate(effectiveFrom, -1);
-          const previousFrom = shiftDate(previousTo, -(length - 1));
-          previous = inRange(
-            await queryKpis(client, {
+          const freshnessCutoff =
+            cutoffs.length === 0
+              ? null
+              : cutoffs.reduce((left, right) => (left < right ? left : right));
+          const today = toDateString(clock());
+          const requestedTo = args.to ?? freshnessCutoff ?? today;
+          const effectiveTo =
+            freshnessCutoff !== null && requestedTo > freshnessCutoff
+              ? freshnessCutoff
+              : requestedTo;
+          const effectiveFrom = args.from ?? shiftDate(effectiveTo, -27);
+          try {
+            parseDate(effectiveFrom);
+            parseDate(effectiveTo);
+          } catch (error) {
+            return errorResult(error instanceof Error ? error.message : String(error));
+          }
+          if (effectiveFrom > effectiveTo) {
+            return errorResult(`from (${effectiveFrom}) must be on or before to (${effectiveTo}).`);
+          }
+
+          let current: KpiPoint[] = [];
+          if (vitalsDefs.length > 0) {
+            current = await queryKpis(client, {
               app,
-              kpis: defs,
-              from: previousFrom,
-              to: previousTo,
+              kpis: vitalsDefs,
+              from: effectiveFrom,
+              to: effectiveTo,
               granularity,
               breakdown: args.breakdown,
               filter: args.filter,
               cohort,
-            }),
-            previousFrom,
-            previousTo,
-          );
-        }
-
-        const results: KpiResult[] = defs.map((def) => {
-          const currentSeries = current.filter((point) => point.kpi === def.id);
-          const series = [...currentSeries].sort((left, right) =>
-            left.date.localeCompare(right.date),
-          );
-          const previousSeries = previous.filter((point) => point.kpi === def.id);
-          const result: KpiResult = {
-            def,
-            summary: summarize(def, series, previousSeries),
-            series,
-          };
-          if (args.breakdown !== undefined) {
-            result.breakdown = summarizeBreakdown(
-              def,
-              args.breakdown,
-              currentSeries,
-              previousSeries,
+            });
+          }
+          if (store !== null) {
+            current.push(
+              ...store.readPoints({
+                app,
+                kpis: reportDefs.map((def) => def.id),
+                from: effectiveFrom,
+                to: effectiveTo,
+                dim: args.breakdown,
+              }),
             );
           }
-          return result;
-        });
+          current = inRange(current, effectiveFrom, effectiveTo);
 
-        const freshnessOutput: Record<string, string | null> = {};
-        for (const metricSet of metricSets) {
-          const freshness = freshnessByMetricSet[metricSet];
-          freshnessOutput[metricSet] =
-            granularity === "daily" ? freshness?.DAILY ?? null : freshness?.HOURLY ?? null;
-        }
-        const clampedTo = args.to !== undefined && effectiveTo !== args.to ? effectiveTo : null;
-        const output: Record<string, unknown> = {
-          app,
-          from: effectiveFrom,
-          to: effectiveTo,
-          granularity,
-          freshness: freshnessOutput,
-          kpis: results.map((result) => {
-            if (args.breakdown === undefined) {
-              return { summary: result.summary, series: result.series };
+          let previous: KpiPoint[] = [];
+          if (compare) {
+            const length = daysBetween(effectiveFrom, effectiveTo) + 1;
+            const previousTo = shiftDate(effectiveFrom, -1);
+            const previousFrom = shiftDate(previousTo, -(length - 1));
+            if (vitalsDefs.length > 0) {
+              previous = await queryKpis(client, {
+                app,
+                kpis: vitalsDefs,
+                from: previousFrom,
+                to: previousTo,
+                granularity,
+                breakdown: args.breakdown,
+                filter: args.filter,
+                cohort,
+              });
             }
-            return {
-              summary: result.summary,
-              series: result.series,
-              breakdown: result.breakdown ?? [],
-            };
-          }),
-        };
-        if (clampedTo !== null) {
-          output.clampedTo = clampedTo;
-        }
+            if (store !== null) {
+              previous.push(
+                ...store.readPoints({
+                  app,
+                  kpis: reportDefs.map((def) => def.id),
+                  from: previousFrom,
+                  to: previousTo,
+                  dim: args.breakdown,
+                }),
+              );
+            }
+            previous = inRange(previous, previousFrom, previousTo);
+          }
 
-        return textResult(
-          renderKpiQueryText(
+          const missing = new Set<string>();
+          if (store !== null) {
+            for (const def of reportDefs) {
+              if (current.some((point) => point.kpi === def.id)) {
+                continue;
+              }
+              if (args.breakdown === undefined) {
+                missing.add(def.id);
+                continue;
+              }
+              const overall = store.readPoints({
+                app,
+                kpis: [def.id],
+                from: effectiveFrom,
+                to: effectiveTo,
+              });
+              if (overall.length === 0) {
+                missing.add(def.id);
+              }
+            }
+          }
+
+          const results: KpiResult[] = defs.map((def) => {
+            const currentSeries = current.filter((point) => point.kpi === def.id);
+            const series = [...currentSeries].sort((left, right) =>
+              left.date.localeCompare(right.date),
+            );
+            const previousSeries = previous.filter((point) => point.kpi === def.id);
+            const result: KpiResult = {
+              def,
+              summary: summarize(def, series, previousSeries),
+              series,
+            };
+            if (args.breakdown !== undefined) {
+              result.breakdown = summarizeBreakdown(
+                def,
+                args.breakdown,
+                currentSeries,
+                previousSeries,
+              );
+            }
+            if (missing.has(def.id)) {
+              result.message = missingReportMessage(
+                def,
+                app,
+                effectiveFrom,
+                effectiveTo,
+                config.reportsBucket,
+              );
+            }
+            return result;
+          });
+
+          const clampedTo = args.to !== undefined && effectiveTo !== args.to ? effectiveTo : null;
+          const output: Record<string, unknown> = {
             app,
-            effectiveFrom,
-            effectiveTo,
+            from: effectiveFrom,
+            to: effectiveTo,
             granularity,
-            args.breakdown,
-            freshnessOutput,
-            results,
-            clampedTo,
-          ),
-          output,
-        );
+            freshness: freshnessOutput,
+            kpis: results.map((result) => {
+              const entry: Record<string, unknown> = {
+                summary: result.summary,
+                series: result.series,
+              };
+              if (args.breakdown !== undefined) {
+                entry.breakdown = result.breakdown ?? [];
+              }
+              if (result.message !== undefined) {
+                entry.message = result.message;
+              }
+              return entry;
+            }),
+          };
+          if (clampedTo !== null) {
+            output.clampedTo = clampedTo;
+          }
+
+          return textResult(
+            renderKpiQueryText(
+              app,
+              effectiveFrom,
+              effectiveTo,
+              granularity,
+              args.breakdown,
+              freshnessOutput,
+              results,
+              clampedTo,
+            ),
+            output,
+          );
+        } finally {
+          store?.close();
+        }
+      }),
+  );
+
+  server.registerTool(
+    "reports_sync",
+    {
+      title: "Sync monthly reports",
+      description:
+        "Download Play Console monthly reports (installs, ratings, store performance, revenue) from Cloud Storage into the local cache.",
+      inputSchema: {
+        app: z.string().optional(),
+        months: z.number().int().min(1).max(24).default(3),
+      },
+      annotations: { readOnlyHint: true, openWorldHint: true },
+    },
+    async (args) =>
+      guard(async () => {
+        if (config.reportsBucket === null) {
+          return errorResult(
+            "No Reports bucket configured. Set the Reports bucket in the plugin settings (PCI_GCS_BUCKET), then run reports_sync again.",
+          );
+        }
+        const app = resolveApp(args.app, config.defaultPackage);
+        const store = openStore(resolveDataDir(config));
+        try {
+          const result = await syncReports(client, store, {
+            bucket: config.reportsBucket,
+            apps: app === null ? undefined : [app],
+            months: args.months ?? 3,
+            now: clock(),
+          });
+          const lines = [
+            "# Reports sync",
+            "",
+            `Bucket: ${config.reportsBucket}`,
+            `Downloaded ${result.downloaded}, skipped ${result.skipped}, stored ${result.points} points.`,
+          ];
+          if (result.warnings.length > 0) {
+            lines.push("", "## Warnings", "");
+            for (const warning of result.warnings) {
+              lines.push(`- ${cell(warning)}`);
+            }
+          }
+          lines.push(
+            "",
+            "## Coverage",
+            "",
+            "| App | KPI | From | To | Points |",
+            "| --- | --- | --- | --- | ---: |",
+          );
+          for (const entry of result.coverage) {
+            lines.push(
+              `| ${cell(entry.app)} | ${entry.kpi} | ${entry.from} | ${entry.to} | ${entry.points} |`,
+            );
+          }
+          if (result.coverage.length === 0) {
+            lines.push("| — | — | — | — | — |");
+          }
+          return textResult(lines.join("\n"), { ...result });
+        } finally {
+          store.close();
+        }
       }),
   );
 
