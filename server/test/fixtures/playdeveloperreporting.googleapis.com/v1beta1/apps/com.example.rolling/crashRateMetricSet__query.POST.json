@@ -1,0 +1,36 @@
+{
+  "rows": [
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 12,
+        "day": 11,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0100"
+          }
+        },
+        {
+          "metric": "userPerceivedCrashRate28dUserWeighted",
+          "decimalValue": {
+            "value": "0.0112"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "100000"
+          }
+        }
+      ]
+    }
+  ]
+}

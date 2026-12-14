@@ -8,12 +8,14 @@ export type KpiPoint = {
   dims: Record<string, string>;
   users?: number;
   currency?: string;
+  rolling28d?: number;
 };
 
 export type KpiSummary = {
   kpi: string;
   unit: Unit;
   latest: number | null;
+  rolling28d: number | null;
   average: number | null;
   total: number | null;
   previousAverage: number | null;
@@ -71,18 +73,38 @@ function latestPoint(points: KpiPoint[]): KpiPoint | null {
   return latest;
 }
 
-export function summarize(def: KpiDef, current: KpiPoint[], previous: KpiPoint[]): KpiSummary {
+export function summarize(
+  def: KpiDef,
+  current: KpiPoint[],
+  previous: KpiPoint[],
+  options?: { perDevice?: boolean },
+): KpiSummary {
   const currentOverall = overallPoints(current);
   const previousOverall = overallPoints(previous);
   const currentAverage = average(currentOverall, def.unit);
   const previousAverage = average(previousOverall, def.unit);
   const latest = latestPoint(currentOverall);
-  const delta =
-    currentAverage === null || previousAverage === null ? null : currentAverage - previousAverage;
-  const deltaPct =
-    delta === null || previousAverage === null || previousAverage === 0
-      ? null
-      : (delta / previousAverage) * 100;
+  const latestValue = latest?.value ?? null;
+  const previousLatest = latestPoint(previousOverall)?.value ?? null;
+  const rolling28d = latest?.rolling28d ?? null;
+  let delta: number | null;
+  let deltaPct: number | null;
+  if (def.aggregation === "level") {
+    delta = latestValue === null || previousLatest === null ? null : latestValue - previousLatest;
+    deltaPct =
+      delta === null || previousLatest === null || previousLatest === 0
+        ? null
+        : (delta / previousLatest) * 100;
+  } else {
+    delta =
+      currentAverage === null || previousAverage === null
+        ? null
+        : currentAverage - previousAverage;
+    deltaPct =
+      delta === null || previousAverage === null || previousAverage === 0
+        ? null
+        : (delta / previousAverage) * 100;
+  }
 
   let trend: KpiSummary["trend"] = "unknown";
   if (delta !== null && deltaPct !== null) {
@@ -95,22 +117,26 @@ export function summarize(def: KpiDef, current: KpiPoint[], previous: KpiPoint[]
     }
   }
 
-  const threshold = def.badBehaviorThreshold ?? null;
+  const threshold =
+    options?.perDevice === true
+      ? (def.perDeviceThreshold ?? def.badBehaviorThreshold ?? null)
+      : (def.badBehaviorThreshold ?? null);
   let status: KpiSummary["status"];
   if (currentOverall.length === 0 || currentAverage === null) {
     status = "no_data";
   } else if (threshold === null) {
     status = "no_threshold";
   } else {
-    status = currentAverage > threshold ? "over_threshold" : "ok";
+    status = (rolling28d ?? currentAverage) > threshold ? "over_threshold" : "ok";
   }
 
   return {
     kpi: def.id,
     unit: def.unit,
-    latest: latest?.value ?? null,
+    latest: latestValue,
+    rolling28d,
     average: currentAverage,
-    total: total(currentOverall, def.unit),
+    total: def.aggregation === "sum" ? total(currentOverall, def.unit) : null,
     previousAverage,
     delta,
     deltaPct,

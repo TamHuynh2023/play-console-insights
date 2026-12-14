@@ -1,7 +1,7 @@
 {
   "name": "play-console-insights",
   "displayName": "Play Console Insights (unofficial)",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Track your Google Play apps from Claude: Android vitals, installs, ratings, revenue, reviews and releases, with daily briefs, KPI reports and rollout alerts. Unofficial. Not affiliated with Google.",
   "author": {
     "name": "TamHuynh2023",

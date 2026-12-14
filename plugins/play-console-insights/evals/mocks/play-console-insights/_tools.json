@@ -134,7 +134,7 @@
     },
     {
       "name": "reports_sync",
-      "description": "Download Play Console monthly reports (installs, ratings, store performance, revenue) from Cloud Storage into the local cache. Use it before querying report KPIs when the local cache is empty.",
+      "description": "Download Play Console monthly reports (installs, ratings, store performance, crashes, subscriptions, revenue) from Cloud Storage into the local cache. Use it before querying report KPIs when the local cache is empty.",
       "inputSchema": {
         "$schema": "http://json-schema.org/draft-07/schema#",
         "type": "object",

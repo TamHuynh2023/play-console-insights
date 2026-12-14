@@ -58,7 +58,10 @@ export type QueryKpisOptions = {
   breakdown?: string;
   filter?: Record<string, string>;
   cohort?: Cohort;
+  notes?: string[];
 };
+
+const PERCENT_CONVERTED_NOTE = "Google returned percentages; converted.";
 
 type GoogleDateTimeValue = {
   year?: number;
@@ -249,12 +252,50 @@ function dimensionMap(row: RawMetricsRow): Record<string, string> {
   return dims;
 }
 
+function ratioMetricNames(kpis: readonly KpiDef[]): Set<string> {
+  const names = new Set<string>();
+  for (const kpi of kpis) {
+    if (kpi.unit !== "ratio") {
+      continue;
+    }
+    names.add(kpi.apiMetric);
+    if (kpi.rolling28dMetric !== undefined) {
+      names.add(kpi.rolling28dMetric);
+    }
+  }
+  return names;
+}
+
+function responseUsesPercent(
+  rows: readonly RawMetricsRow[],
+  ratioMetrics: ReadonlySet<string>,
+): boolean {
+  for (const row of rows) {
+    for (const metric of row.metrics ?? []) {
+      if (metric.metric === undefined || !ratioMetrics.has(metric.metric)) {
+        continue;
+      }
+      const value = metric.decimalValue?.value;
+      if (value === undefined || value === "") {
+        continue;
+      }
+      const parsed = Number(value);
+      if (Number.isFinite(parsed) && parsed > 1) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 function mapRows(
   rows: RawMetricsRow[],
   kpis: KpiDef[],
   app: string,
   granularity: Granularity,
+  percent: boolean,
 ): KpiPoint[] {
+  const scale = percent ? 0.01 : 1;
   const points: KpiPoint[] = [];
   for (const row of rows) {
     if (row.startTime === undefined) {
@@ -272,13 +313,22 @@ function mapRows(
       if (rawValue === null) {
         continue;
       }
-      const value = Number(rawValue);
+      const value = Number(rawValue) * (kpi.unit === "ratio" ? scale : 1);
       if (!Number.isFinite(value)) {
         continue;
       }
       const point: KpiPoint = { kpi: kpi.id, app, date, value, dims: { ...dims } };
       if (users !== undefined && Number.isFinite(users)) {
         point.users = users;
+      }
+      if (kpi.rolling28dMetric !== undefined) {
+        const rawRolling = metricValue(row, kpi.rolling28dMetric);
+        if (rawRolling !== null) {
+          const rolling28d = Number(rawRolling) * scale;
+          if (Number.isFinite(rolling28d)) {
+            point.rolling28d = rolling28d;
+          }
+        }
       }
       points.push(point);
     }
@@ -304,10 +354,19 @@ export async function queryKpis(
   const points: KpiPoint[] = [];
 
   for (const [metricSet, group] of groups) {
+    const metricNames: string[] = [];
+    for (const kpi of group) {
+      metricNames.push(kpi.apiMetric);
+      if (kpi.rolling28dMetric !== undefined) {
+        metricNames.push(kpi.rolling28dMetric);
+      }
+    }
+    metricNames.push("distinctUsers");
+    const ratioMetrics = ratioMetricNames(group);
     let pageToken: string | undefined;
     do {
       const body: MetricSetQueryBody = {
-        metrics: Array.from(new Set([...group.map((kpi) => kpi.apiMetric), "distinctUsers"])),
+        metrics: Array.from(new Set(metricNames)),
         dimensions: options.breakdown === undefined ? [] : [options.breakdown],
         timelineSpec: buildTimeline(options.from, options.to, options.granularity),
         userCohort: options.cohort ?? "OS_PUBLIC",
@@ -325,7 +384,16 @@ export async function queryKpis(
         url: `${BASE_URL}/apps/${encodeURIComponent(options.app)}/${metricSet}:query`,
         body,
       });
-      points.push(...mapRows(response.rows ?? [], group, options.app, options.granularity));
+      const rows = response.rows ?? [];
+      const percent = responseUsesPercent(rows, ratioMetrics);
+      if (
+        percent &&
+        options.notes !== undefined &&
+        !options.notes.includes(PERCENT_CONVERTED_NOTE)
+      ) {
+        options.notes.push(PERCENT_CONVERTED_NOTE);
+      }
+      points.push(...mapRows(rows, group, options.app, options.granularity, percent));
       pageToken = response.nextPageToken;
     } while (pageToken !== undefined && pageToken !== "");
   }

@@ -511,11 +511,18 @@ var INSTALLS_SPEC = {
   kpis: [
     { id: "daily_device_installs", aliases: ["Daily Device Installs"] },
     { id: "daily_device_uninstalls", aliases: ["Daily Device Uninstalls"] },
+    { id: "daily_device_upgrades", aliases: ["Daily Device Upgrades"] },
     { id: "daily_user_installs", aliases: ["Daily User Installs"] },
     { id: "daily_user_uninstalls", aliases: ["Daily User Uninstalls"] },
-    { id: "active_device_installs", aliases: ["Active Device Installs", "Active Devices"] },
-    { id: "install_events", aliases: ["Install events"] },
-    { id: "uninstall_events", aliases: ["Uninstall events"] }
+    {
+      id: "active_device_installs",
+      aliases: ["Installs on active devices", "Active Device Installs", "Active Devices"]
+    },
+    { id: "current_device_installs", aliases: ["Current Device Installs"] },
+    { id: "current_user_installs", aliases: ["Current User Installs"] },
+    { id: "total_user_installs", aliases: ["Total User Installs"] },
+    { id: "install_events", aliases: ["Install events"], optional: true },
+    { id: "uninstall_events", aliases: ["Uninstall events"], optional: true }
   ]
 };
 var RATINGS_SPEC = {
@@ -534,9 +541,8 @@ var RATINGS_SPEC = {
   ]
 };
 var STORE_PERFORMANCE_SPEC = {
-  pattern: /^stats\/store_performance\/store_performance_(.+)_(\d{6})_(overview|country|traffic_source)\.csv$/,
+  pattern: /^stats\/store_performance\/store_performance_(.+)_(\d{6})_(country|traffic_source)\.csv$/,
   dimensions: {
-    overview: null,
     country: { name: "country", aliases: ["Country"] },
     traffic_source: {
       name: "traffic_source",
@@ -546,19 +552,60 @@ var STORE_PERFORMANCE_SPEC = {
   kpis: [
     { id: "store_listing_visitors", aliases: ["Store listing visitors"] },
     { id: "store_listing_acquisitions", aliases: ["Store listing acquisitions"] },
-    { id: "store_listing_conversion_rate", aliases: ["Store listing conversion rate"] }
+    {
+      id: "store_listing_conversion_rate",
+      aliases: ["Store listing conversion rate"],
+      ratio: true
+    }
+  ],
+  overall: {
+    dimension: "country",
+    sums: ["store_listing_visitors", "store_listing_acquisitions"],
+    ratios: [
+      {
+        id: "store_listing_conversion_rate",
+        numerator: "store_listing_acquisitions",
+        denominator: "store_listing_visitors"
+      }
+    ]
+  }
+};
+var CRASHES_SPEC = {
+  pattern: /^stats\/crashes\/crashes_(.+)_(\d{6})_(overview|app_version)\.csv$/,
+  dimensions: {
+    overview: null,
+    app_version: {
+      name: "app_version",
+      aliases: ["App Version Code", "App Version", "Version Code"]
+    }
+  },
+  kpis: [
+    { id: "daily_crashes", aliases: ["Daily Crashes"] },
+    { id: "daily_anrs", aliases: ["Daily ANRs"] }
   ]
 };
 var STATS_SPECS = [
   INSTALLS_SPEC,
   RATINGS_SPEC,
-  STORE_PERFORMANCE_SPEC
+  STORE_PERFORMANCE_SPEC,
+  CRASHES_SPEC
 ];
-var EARNINGS_PATTERN = /^earnings\/earnings_(\d{6})_[^/]+\.zip$/;
+var EARNINGS_PATTERN = /^earnings\/earnings_(\d{6})(?:_[^/]+)?\.zip$/;
+var SUBSCRIPTIONS_PREFIX = "financial-stats/subscriptions/subscriptions_";
+var SUBSCRIPTIONS_PATTERN = /^financial-stats\/subscriptions\/subscriptions_(.+)_(\d{6})_country\.csv$/;
+var SUBSCRIPTIONS_REST = /^(.+)_(\d{6})_country\.csv$/;
+var SUBSCRIPTION_KPIS = [
+  { id: "new_subscriptions", aliases: ["New Subscriptions"] },
+  { id: "canceled_subscriptions", aliases: ["Canceled Subscriptions"] },
+  { id: "active_subscriptions", aliases: ["Active Subscriptions"] }
+];
+var SUBSCRIPTION_KPI_IDS = SUBSCRIPTION_KPIS.map((kpi) => kpi.id);
 var LISTING_PREFIXES = [
   "stats/installs/",
   "stats/ratings/",
   "stats/store_performance/",
+  "stats/crashes/",
+  "financial-stats/subscriptions/",
   "earnings/"
 ];
 var GCS_ENDPOINT = "https://storage.googleapis.com/storage/v1/b";
@@ -659,16 +706,23 @@ function findColumn(columns, aliases) {
   }
   return null;
 }
-function parseNumber(value) {
+function parseNumber(value, ratio = false) {
   if (value === void 0) {
     return null;
   }
-  const cleaned = value.trim().replaceAll(",", "");
+  let cleaned = value.trim().replaceAll(",", "");
   if (cleaned === "") {
     return null;
   }
+  const percent = cleaned.endsWith("%");
+  if (percent) {
+    cleaned = cleaned.slice(0, -1).trim();
+  }
   const parsed = Number(cleaned);
-  return Number.isFinite(parsed) ? parsed : null;
+  if (!Number.isFinite(parsed)) {
+    return null;
+  }
+  return percent && ratio ? parsed / 100 : parsed;
 }
 function isoDate(year, month, day) {
   const check = new Date(Date.UTC(year, month - 1, day));
@@ -727,14 +781,18 @@ function parseStatsReport(spec, table, dimensionToken, app, objectName, warnings
   for (const kpi of spec.kpis) {
     const index = findColumn(columns, kpi.aliases);
     if (index === null) {
-      warnings.push(`${objectName}: missing required column ${kpi.aliases[0] ?? kpi.id}, skipped KPI ${kpi.id}.`);
+      if (kpi.optional !== true) {
+        warnings.push(`${objectName}: missing required column ${kpi.aliases[0] ?? kpi.id}, skipped KPI ${kpi.id}.`);
+      }
       continue;
     }
-    kpiColumns.push({ id: kpi.id, index });
+    kpiColumns.push({ id: kpi.id, index, ratio: kpi.ratio === true });
   }
   if (kpiColumns.length === 0) {
     return [];
   }
+  const overall = spec.overall !== void 0 && dimension !== null && dimension.name === spec.overall.dimension ? spec.overall : null;
+  const overallTotals = /* @__PURE__ */ new Map();
   const points = [];
   for (const row of table.rows) {
     const date = parseIsoDate(row[dateIndex]);
@@ -750,11 +808,44 @@ function parseStatsReport(spec, table, dimensionToken, app, objectName, warnings
       dims[dimension.name] = dimValue;
     }
     for (const kpi of kpiColumns) {
-      const value = parseNumber(row[kpi.index]);
+      const value = parseNumber(row[kpi.index], kpi.ratio);
       if (value === null) {
         continue;
       }
       points.push({ kpi: kpi.id, app, date, value, dims: { ...dims } });
+      if (overall !== null) {
+        let totals = overallTotals.get(date);
+        if (totals === void 0) {
+          totals = /* @__PURE__ */ new Map();
+          overallTotals.set(date, totals);
+        }
+        totals.set(kpi.id, (totals.get(kpi.id) ?? 0) + value);
+      }
+    }
+  }
+  if (overall !== null) {
+    for (const [date, totals] of overallTotals) {
+      for (const id of overall.sums) {
+        const total = totals.get(id);
+        if (total === void 0) {
+          continue;
+        }
+        points.push({ kpi: id, app, date, value: total, dims: {} });
+      }
+      for (const ratio of overall.ratios) {
+        const numerator = totals.get(ratio.numerator) ?? 0;
+        const denominator = totals.get(ratio.denominator) ?? 0;
+        if (denominator <= 0) {
+          continue;
+        }
+        points.push({
+          kpi: ratio.id,
+          app,
+          date,
+          value: numerator / denominator,
+          dims: {}
+        });
+      }
     }
   }
   return points;
@@ -804,7 +895,12 @@ function parseEarningsZip(bytes, options) {
   const columns = headerIndex(table);
   const dateIndex = findColumn(columns, ["Transaction Date", "Date"]);
   const typeIndex = findColumn(columns, ["Transaction Type", "Type"]);
-  const productIndex = findColumn(columns, ["Product id", "Product ID", "Package Name"]);
+  const productIndex = findColumn(columns, [
+    "Package ID",
+    "Product id",
+    "Product ID",
+    "Package Name"
+  ]);
   const currencyIndex = findColumn(columns, ["Merchant Currency"]);
   const amountIndex = findColumn(columns, [
     "Amount (Merchant Currency)",
@@ -820,7 +916,7 @@ function parseEarningsZip(bytes, options) {
     missing.push("Transaction Type");
   }
   if (productIndex === null) {
-    missing.push("Product id");
+    missing.push("Package ID");
   }
   if (currencyIndex === null) {
     missing.push("Merchant Currency");
@@ -908,6 +1004,120 @@ function parseEarningsZip(bytes, options) {
   ];
   return { points, warnings };
 }
+function subscriptionTarget(objectName, apps, table) {
+  if (apps !== null) {
+    for (const app2 of apps) {
+      const prefix2 = `${SUBSCRIPTIONS_PREFIX}${app2}_`;
+      if (!objectName.startsWith(prefix2)) {
+        continue;
+      }
+      const match2 = SUBSCRIPTIONS_REST.exec(objectName.slice(prefix2.length));
+      if (match2 !== null && (match2[1] ?? "") !== "") {
+        return { app: app2, product: match2[1] ?? "" };
+      }
+    }
+    return null;
+  }
+  if (SUBSCRIPTIONS_PATTERN.exec(objectName) === null) {
+    return null;
+  }
+  const columns = headerIndex(table);
+  const packageIndex = findColumn(columns, ["Package Name"]);
+  if (packageIndex === null) {
+    return null;
+  }
+  const packages = /* @__PURE__ */ new Set();
+  for (const row of table.rows) {
+    const value = (row[packageIndex] ?? "").trim();
+    if (value !== "") {
+      packages.add(value);
+    }
+  }
+  if (packages.size !== 1) {
+    return null;
+  }
+  const app = [...packages][0] ?? "";
+  const prefix = `${SUBSCRIPTIONS_PREFIX}${app}_`;
+  if (!objectName.startsWith(prefix)) {
+    return null;
+  }
+  const match = SUBSCRIPTIONS_REST.exec(objectName.slice(prefix.length));
+  if (match === null || (match[1] ?? "") === "") {
+    return null;
+  }
+  return { app, product: match[1] ?? "" };
+}
+function parseSubscriptionsReport(table, objectName, apps, warnings) {
+  const target = subscriptionTarget(objectName, apps, table);
+  if (target === null) {
+    if (apps === null) {
+      warnings.push(`${objectName}: could not determine the package, skipped.`);
+    }
+    return { points: [], warnings };
+  }
+  const columns = headerIndex(table);
+  const dateIndex = findColumn(columns, ["Date"]);
+  const countryIndex = findColumn(columns, ["Country"]);
+  const missing = [];
+  if (dateIndex === null) {
+    missing.push("Date");
+  }
+  if (countryIndex === null) {
+    missing.push("Country");
+  }
+  if (missing.length > 0 || dateIndex === null || countryIndex === null) {
+    warnings.push(`${objectName}: missing required column(s) ${missing.join(", ")}, skipped.`);
+    return { points: [], warnings };
+  }
+  const kpiColumns = [];
+  for (const kpi of SUBSCRIPTION_KPIS) {
+    const index = findColumn(columns, kpi.aliases);
+    if (index === null) {
+      warnings.push(
+        `${objectName}: missing required column ${kpi.aliases[0] ?? kpi.id}, skipped KPI ${kpi.id}.`
+      );
+      continue;
+    }
+    kpiColumns.push({ id: kpi.id, index });
+  }
+  if (kpiColumns.length === 0) {
+    return { points: [], warnings };
+  }
+  const points = [];
+  const subscriptionPoints = [];
+  for (const row of table.rows) {
+    const date = parseIsoDate(row[dateIndex]);
+    if (date === null) {
+      continue;
+    }
+    const country = (row[countryIndex] ?? "").trim();
+    if (country === "") {
+      continue;
+    }
+    for (const kpi of kpiColumns) {
+      const value = parseNumber(row[kpi.index]);
+      if (value === null) {
+        continue;
+      }
+      points.push({
+        kpi: kpi.id,
+        app: target.app,
+        date,
+        value,
+        dims: { country }
+      });
+      subscriptionPoints.push({
+        app: target.app,
+        kpi: kpi.id,
+        date,
+        product: target.product,
+        country,
+        value
+      });
+    }
+  }
+  return { points, subscriptionPoints, warnings };
+}
 function parseReportObject(objectName, bytes, apps) {
   for (const spec of STATS_SPECS) {
     const match = spec.pattern.exec(objectName);
@@ -930,6 +1140,10 @@ function parseReportObject(objectName, bytes, apps) {
     );
     return { points, warnings };
   }
+  if (SUBSCRIPTIONS_PATTERN.exec(objectName) !== null) {
+    const warnings = [];
+    return parseSubscriptionsReport(parseCsv(bytes), objectName, apps, warnings);
+  }
   const earnings = EARNINGS_PATTERN.exec(objectName);
   if (earnings !== null) {
     return parseEarningsZip(bytes, {
@@ -940,7 +1154,23 @@ function parseReportObject(objectName, bytes, apps) {
   }
   return { points: [], warnings: [] };
 }
-function reportInfo(name) {
+function subscriptionApp(name, apps) {
+  if (apps === null) {
+    return null;
+  }
+  for (const app of apps) {
+    const prefix = `${SUBSCRIPTIONS_PREFIX}${app}_`;
+    if (!name.startsWith(prefix)) {
+      continue;
+    }
+    const match = SUBSCRIPTIONS_REST.exec(name.slice(prefix.length));
+    if (match !== null && (match[1] ?? "") !== "") {
+      return app;
+    }
+  }
+  return null;
+}
+function reportInfo(name, apps) {
   for (const spec of STATS_SPECS) {
     const match = spec.pattern.exec(name);
     if (match === null) {
@@ -955,6 +1185,14 @@ function reportInfo(name) {
       app: match[1] ?? "",
       month: match[2] ?? ""
     };
+  }
+  const subscriptions = SUBSCRIPTIONS_PATTERN.exec(name);
+  if (subscriptions !== null) {
+    const app = subscriptionApp(name, apps);
+    if (apps !== null && app === null) {
+      return null;
+    }
+    return { kind: "subscriptions", app, month: subscriptions[2] ?? "" };
   }
   const earnings = EARNINGS_PATTERN.exec(name);
   if (earnings !== null) {
@@ -1003,7 +1241,7 @@ function isSelected(info, apps, months) {
     if (apps.length === 0) {
       return false;
     }
-    if (info.kind === "stats" && !apps.includes(info.app ?? "")) {
+    if (info.kind !== "earnings" && !apps.includes(info.app ?? "")) {
       return false;
     }
   }
@@ -1018,7 +1256,7 @@ async function syncReports(client, store, options) {
       if (item.name === void 0 || item.updated === void 0) {
         continue;
       }
-      const info = reportInfo(item.name);
+      const info = reportInfo(item.name, apps);
       if (info === null || !isSelected(info, apps, months)) {
         continue;
       }
@@ -1060,12 +1298,19 @@ async function syncReports(client, store, options) {
       continue;
     }
     downloaded += 1;
-    points += parsed.points.length;
+    const subscriptionPoints = parsed.subscriptionPoints;
+    points += subscriptionPoints?.length ?? parsed.points.length;
     warnings.push(...parsed.warnings);
-    if (parsed.points.length > 0) {
+    if (subscriptionPoints === void 0 && parsed.points.length > 0) {
       store.upsertPoints(parsed.points);
     }
+    if (subscriptionPoints !== void 0 && subscriptionPoints.length > 0) {
+      store.upsertSubscriptionPoints(subscriptionPoints);
+    }
     store.markSynced(options.bucket, item.name, item.updated);
+  }
+  for (const app of store.subscriptionApps()) {
+    store.rebuildSubscriptions(app, SUBSCRIPTION_KPI_IDS);
   }
   const storedApps = store.listApps();
   const coverage = storedApps.flatMap(

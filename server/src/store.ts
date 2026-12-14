@@ -10,6 +10,15 @@ export type KpiCoverage = {
   points: number;
 };
 
+export type SubscriptionPoint = {
+  app: string;
+  kpi: string;
+  date: string;
+  product: string;
+  country: string;
+  value: number;
+};
+
 export type ReadPointsOptions = {
   app: string;
   kpis: readonly string[];
@@ -28,6 +37,11 @@ CREATE TABLE IF NOT EXISTS points (
 CREATE TABLE IF NOT EXISTS synced_objects (
   bucket TEXT NOT NULL, name TEXT NOT NULL, updated TEXT NOT NULL,
   PRIMARY KEY (bucket, name)
+);
+CREATE TABLE IF NOT EXISTS subscription_points (
+  app TEXT NOT NULL, kpi TEXT NOT NULL, date TEXT NOT NULL,
+  product TEXT NOT NULL, country TEXT NOT NULL, value REAL NOT NULL,
+  PRIMARY KEY (app, kpi, date, product, country)
 );
 `;
 
@@ -65,6 +79,86 @@ export class Store {
       this.db.exec("ROLLBACK");
       throw error;
     }
+  }
+
+  upsertSubscriptionPoints(points: readonly SubscriptionPoint[]): void {
+    if (points.length === 0) {
+      return;
+    }
+    const statement = this.db.prepare(
+      `INSERT INTO subscription_points (app, kpi, date, product, country, value)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(app, kpi, date, product, country)
+       DO UPDATE SET value = excluded.value`,
+    );
+    this.db.exec("BEGIN");
+    try {
+      for (const point of points) {
+        statement.run(
+          point.app,
+          point.kpi,
+          point.date,
+          point.product,
+          point.country,
+          point.value,
+        );
+      }
+      this.db.exec("COMMIT");
+    } catch (error) {
+      this.db.exec("ROLLBACK");
+      throw error;
+    }
+  }
+
+  subscriptionApps(): string[] {
+    return this.db
+      .prepare("SELECT DISTINCT app FROM subscription_points ORDER BY app")
+      .all()
+      .map((row) => String(row.app));
+  }
+
+  rebuildSubscriptions(app: string, kpis: readonly string[]): number {
+    if (kpis.length === 0) {
+      return 0;
+    }
+    const placeholders = kpis.map(() => "?").join(", ");
+    const countryRows = this.db
+      .prepare(
+        `SELECT kpi, date, country, SUM(value) AS total
+         FROM subscription_points
+         WHERE app = ? AND kpi IN (${placeholders})
+         GROUP BY kpi, date, country`,
+      )
+      .all(app, ...kpis);
+    const dateRows = this.db
+      .prepare(
+        `SELECT kpi, date, SUM(value) AS total
+         FROM subscription_points
+         WHERE app = ? AND kpi IN (${placeholders})
+         GROUP BY kpi, date`,
+      )
+      .all(app, ...kpis);
+    const points: KpiPoint[] = [];
+    for (const row of countryRows) {
+      points.push({
+        kpi: String(row.kpi),
+        app,
+        date: String(row.date),
+        value: Number(row.total),
+        dims: { country: String(row.country) },
+      });
+    }
+    for (const row of dateRows) {
+      points.push({
+        kpi: String(row.kpi),
+        app,
+        date: String(row.date),
+        value: Number(row.total),
+        dims: {},
+      });
+    }
+    this.upsertPoints(points);
+    return points.length;
   }
 
   readPoints(options: ReadPointsOptions): KpiPoint[] {

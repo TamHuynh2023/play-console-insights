@@ -16,12 +16,23 @@ type KpiQueryStructured = {
       status: string;
       trend: string;
       total: number | null;
+      latest?: number | null;
+      rolling28d?: number | null;
+      threshold?: number | null;
+      average?: number | null;
+      previousAverage?: number | null;
+      delta?: number | null;
     };
     series: Array<{ date: string; value: number; currency?: string }>;
     message?: string;
     breakdown?: Array<{
       value: string;
-      summary: { status: string; average: number | null; deltaPct: number | null };
+      summary: {
+        status: string;
+        average: number | null;
+        deltaPct: number | null;
+        threshold?: number | null;
+      };
     }>;
   }>;
 };
@@ -109,6 +120,45 @@ describe("play-console-insights tools", () => {
       expect(structured.kpis[0]?.summary.status).toBe("over_threshold");
       expect(structured.kpis[0]?.summary.trend).toBe("worse");
       expect(structured.kpis[0]?.series).toHaveLength(28);
+    } finally {
+      await close();
+    }
+  });
+
+  it("uses Google's 28-day value for status when it is present", async () => {
+    const { callTool, close } = await createHarness();
+    try {
+      const result = await callTool("kpi_query", {
+        app: "com.example.rolling",
+        kpis: ["user_perceived_crash_rate"],
+      });
+      expect(result.isError).toBeFalsy();
+      const structured = result.structuredContent as KpiQueryStructured;
+      const summary = structured.kpis[0]?.summary;
+      expect(summary?.latest).toBeCloseTo(0.01, 10);
+      expect(summary?.rolling28d).toBeCloseTo(0.0112, 10);
+      expect(summary?.status).toBe("over_threshold");
+      expect(textOf(result)).toContain("28-day (Google)");
+    } finally {
+      await close();
+    }
+  });
+
+  it("uses the 8% per-device threshold for deviceModel slices", async () => {
+    const { callTool, close } = await createHarness();
+    try {
+      const result = await callTool("kpi_query", {
+        app: "com.example.device",
+        kpis: ["user_perceived_crash_rate"],
+        breakdown: "deviceModel",
+      });
+      expect(result.isError).toBeFalsy();
+      const structured = result.structuredContent as KpiQueryStructured;
+      const slice = structured.kpis[0]?.breakdown?.[0];
+      expect(slice?.value).toBe("Pixel 7");
+      expect(slice?.summary.threshold).toBe(0.08);
+      expect(slice?.summary.average).toBeCloseTo(0.05, 10);
+      expect(slice?.summary.status).toBe("ok");
     } finally {
       await close();
     }
@@ -280,7 +330,7 @@ describe("play-console-insights tools", () => {
       });
       expect(sync.isError).toBeFalsy();
       const syncData = sync.structuredContent as SyncData;
-      expect(syncData.downloaded).toBe(9);
+      expect(syncData.downloaded).toBe(12);
       expect(syncData.apps).toEqual(["com.example.app"]);
       expect(textOf(sync)).toContain("| App | KPI | From | To | Points |");
 
@@ -288,7 +338,7 @@ describe("play-console-insights tools", () => {
         app: "com.example.app",
         months: 3,
       });
-      expect((second.structuredContent as SyncData).skipped).toBe(9);
+      expect((second.structuredContent as SyncData).skipped).toBe(12);
 
       const installs = await callTool("kpi_query", {
         app: "com.example.app",
@@ -312,6 +362,71 @@ describe("play-console-insights tools", () => {
       expect(revenueData.kpis[0]?.summary.total).toBeCloseTo(5.25, 10);
       expect(revenueData.kpis[0]?.series[0]?.currency).toBe("USD");
       expect(textOf(revenue)).toContain("5.25 USD");
+    } finally {
+      await close();
+    }
+  });
+
+  it("queries crashes and subscriptions KPIs after a sync", async () => {
+    const { callTool, close } = await createHarness({
+      CLAUDE_PLUGIN_OPTION_REPORTS_BUCKET: "pubsite_prod_rev_demo",
+    });
+    try {
+      await callTool("reports_sync", { app: "com.example.app", months: 3 });
+
+      const crashes = await callTool("kpi_query", {
+        app: "com.example.app",
+        kpis: ["daily_crashes", "daily_anrs"],
+        from: "2026-12-01",
+        to: "2026-12-07",
+      });
+      expect(crashes.isError).toBeFalsy();
+      const crashData = crashes.structuredContent as KpiQueryStructured;
+      expect(crashData.kpis[0]?.summary.total).toBe(325);
+      expect(crashData.kpis[1]?.summary.total).toBe(94);
+
+      const subscriptions = await callTool("kpi_query", {
+        app: "com.example.app",
+        kpis: ["new_subscriptions", "canceled_subscriptions", "active_subscriptions"],
+        from: "2026-11-01",
+        to: "2026-11-30",
+      });
+      expect(subscriptions.isError).toBeFalsy();
+      const subscriptionData = subscriptions.structuredContent as KpiQueryStructured;
+      expect(subscriptionData.kpis[0]?.summary.total).toBe(31);
+      expect(subscriptionData.kpis[1]?.summary.total).toBe(8);
+      expect(subscriptionData.kpis[2]?.summary.total).toBeNull();
+      expect(subscriptionData.kpis[2]?.summary.latest).toBe(561);
+    } finally {
+      await close();
+    }
+  });
+
+  it("reports stock KPIs as levels with no total and a latest-to-latest delta", async () => {
+    const { callTool, close } = await createHarness({
+      CLAUDE_PLUGIN_OPTION_REPORTS_BUCKET: "pubsite_prod_rev_demo",
+    });
+    try {
+      await callTool("reports_sync", { app: "com.example.app", months: 3 });
+      const result = await callTool("kpi_query", {
+        app: "com.example.app",
+        kpis: ["active_device_installs"],
+        from: "2026-11-08",
+        to: "2026-12-07",
+      });
+      expect(result.isError).toBeFalsy();
+      const summary = (result.structuredContent as KpiQueryStructured).kpis[0]?.summary;
+      expect(summary?.total).toBeNull();
+      expect(summary?.latest).toBe(47300);
+      expect(summary?.previousAverage).toBeCloseTo(42228.5714285714, 8);
+      expect(summary?.delta).toBe(4600);
+      expect(summary?.trend).toBe("better");
+      const text = textOf(result);
+      expect(text).toContain("| Total |");
+      const levelRow = text
+        .split("\n")
+        .find((line) => line.startsWith("| Active device installs |"));
+      expect(levelRow).toContain("| — |");
     } finally {
       await close();
     }
@@ -361,6 +476,28 @@ describe("play-console-insights tools", () => {
       });
       expect(result.isError).toBe(true);
       expect(textOf(result)).toContain("does not support breakdown");
+    } finally {
+      await close();
+    }
+  });
+
+  it("shows each KPI's aggregation in the catalog", async () => {
+    const { callTool, close } = await createHarness();
+    try {
+      const result = await callTool("kpi_catalog", { source: "gcs_stats" });
+      expect(result.isError).toBeFalsy();
+      const text = textOf(result);
+      expect(text).toContain("| Aggregation |");
+      const activeRow = text
+        .split("\n")
+        .find((line) => line.startsWith("| active_device_installs |"));
+      expect(activeRow).toContain("| count | level |");
+      const structured = result.structuredContent as {
+        kpis: Array<{ id: string; aggregation: string }>;
+      };
+      expect(
+        structured.kpis.find((kpi) => kpi.id === "active_device_installs")?.aggregation,
+      ).toBe("level");
     } finally {
       await close();
     }

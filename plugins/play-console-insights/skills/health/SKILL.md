@@ -8,7 +8,7 @@ Answer "how healthy is this app, and where exactly does it hurt" with evidence f
 
 ## Steps
 
-1. **Overview.** `kpi_query` with `kpis: ["user_perceived_crash_rate", "user_perceived_anr_rate", "slow_start_rate", "slow_rendering_rate_30fps", "excessive_wakeup_rate", "stuck_background_wakelock_rate", "user_perceived_lmk_rate"]`, `compare: true`. Note each KPI's status and trend, and the data freshness date.
+1. **Overview.** `kpi_query` with `kpis: ["user_perceived_crash_rate", "user_perceived_anr_rate", "slow_start_rate", "slow_rendering_rate_30fps", "excessive_wakeup_rate", "stuck_background_wakelock_rate", "user_perceived_lmk_rate"]`, `compare: true`. Note each KPI's status and trend, and the data freshness date. For crash and ANR, the status uses the 28-day user-weighted rate, the same one Google uses for its bad behavior thresholds; a device-model breakdown is judged against Google's 8% per-device threshold.
 2. **Find the slice.** For each KPI that is `over_threshold` or trending `worse` (at most 3 KPIs), call `kpi_query` for that KPI with `breakdown` set to `versionCode`, then `apiLevel`, then `deviceModel`. Stop at the first breakdown where one value is clearly worse than the rest: at least 1.5 times the overall average and a meaningful share of users.
 3. **Find the cause.** `vitals_top_issues` with `type: "CRASH"` or `type: "ANR"`, matching the worst KPI, `limit: 10`. Link issues to the slice from step 2 by version range or by location.
 4. **Check for spikes.** `vitals_anomalies` for the period.

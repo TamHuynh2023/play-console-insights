@@ -11,9 +11,9 @@ Build a report a product owner can forward as is.
 1. **Period.** The user's period, else the last full calendar month, else the last 7 full days for a weekly report. The previous period is the same length right before it.
 2. **Sync.** If a reports bucket is configured, call `reports_sync` with enough `months` to cover both periods. The bucket's monthly files lag 3 to 7 days, and revenue is final only after the 5th of the next month; say so when the period is that recent.
 3. **Query.** `kpi_query` with `compare: true` for the period, in three groups:
-   - Growth: `daily_user_installs`, `daily_user_uninstalls`, `active_device_installs`, `store_listing_visitors`, `store_listing_acquisitions`, `store_listing_conversion_rate`.
-   - Quality: `daily_average_rating`, `user_perceived_crash_rate`, `user_perceived_anr_rate`.
-   - Money: `revenue_net`, `revenue_gross`.
+   - Growth: `daily_user_installs`, `daily_user_uninstalls`, `active_device_installs`, `current_user_installs`, `store_listing_visitors`, `store_listing_acquisitions`, `store_listing_conversion_rate`.
+   - Quality: `daily_average_rating`, `user_perceived_crash_rate`, `user_perceived_anr_rate`, `daily_crashes`, `daily_anrs`.
+   - Money: `revenue_net`, `revenue_gross`, `new_subscriptions`, `canceled_subscriptions`, `active_subscriptions`.
    Skip a group whose data isn't available, and say why in one line.
 4. **Where it moved.** For the two KPIs with the largest change, query again with `breakdown: "country"` (or `versionCode` for vitals) to show which slice drove it.
 
@@ -29,7 +29,7 @@ Save `play-report-<package>-<period>.md` in the current directory, then show the
 
 ## KPIs
 | KPI | <period> | Previous | Change |
-(totals for counts and revenue, averages for rates and ratings; ▲/▼ with the change in %)
+(totals for flows such as installs and revenue, the latest value for levels such as active devices or active subscriptions, averages for rates and ratings; ▲/▼ with the change in %)
 
 ## Drivers
 <the breakdowns from step 4>

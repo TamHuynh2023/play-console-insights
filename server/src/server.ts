@@ -255,7 +255,9 @@ function summarizeBreakdown(
     .slice(0, 10)
     .map(([value, slice]) => ({
       value,
-      summary: summarize(def, slice.current, slice.previous),
+      summary: summarize(def, slice.current, slice.previous, {
+        perDevice: dimension === "deviceModel",
+      }),
     }));
 }
 
@@ -266,6 +268,7 @@ function renderKpiQueryText(
   granularity: Granularity,
   breakdown: string | undefined,
   freshness: Record<string, string | null>,
+  notes: readonly string[],
   results: KpiResult[],
 ): string {
   const lines: string[] = [
@@ -280,34 +283,45 @@ function renderKpiQueryText(
     lines.push(`Freshness (latest end date): ${freshnessParts.join(", ")}`);
   }
   const withTotal = results.some((result) => showTotal(result.def.unit));
-  lines.push(
-    "",
-    withTotal
-      ? "| KPI | Latest | Average | Total | Previous | Δ | Trend | Status | Threshold |"
-      : "| KPI | Latest | Average | Previous | Δ | Trend | Status | Threshold |",
-    withTotal
-      ? "| --- | ---: | ---: | ---: | ---: | ---: | --- | --- | ---: |"
-      : "| --- | ---: | ---: | ---: | ---: | --- | --- | ---: |",
+  const withRolling = results.some((result) => result.def.rolling28dMetric !== undefined);
+  const header = ["KPI", "Latest"];
+  if (withRolling) {
+    header.push("28-day (Google)");
+  }
+  header.push("Average");
+  if (withTotal) {
+    header.push("Total");
+  }
+  header.push("Previous", "Δ", "Trend", "Status", "Threshold");
+  const align = header.map((name) =>
+    name === "KPI" || name === "Trend" || name === "Status" ? "---" : "---:",
   );
+  lines.push("", `| ${header.join(" | ")} |`, `| ${align.join(" | ")} |`);
   for (const result of results) {
     const { def, summary } = result;
     const currency = seriesCurrency(result.series);
-    const totalCell = withTotal
-      ? ` ${formatted(def.unit, summary.total, currency)} |`
-      : "";
-    lines.push(
-      `| ${cell(def.label)} | ${formatted(def.unit, summary.latest, currency)} | ${formatted(
-        def.unit,
-        summary.average,
-        currency,
-      )} |${totalCell} ${formatted(def.unit, summary.previousAverage, currency)} | ${formattedDelta(
-        summary.deltaPct,
-      )} | ${summary.trend} | ${summary.status} | ${formatted(
-        def.unit,
-        summary.threshold,
-        currency,
-      )} |`,
+    const cells = [
+      cell(def.label),
+      formatted(def.unit, summary.latest, currency),
+    ];
+    if (withRolling) {
+      cells.push(formatted(def.unit, summary.rolling28d, currency));
+    }
+    cells.push(formatted(def.unit, summary.average, currency));
+    if (withTotal) {
+      cells.push(formatted(def.unit, summary.total, currency));
+    }
+    cells.push(
+      formatted(def.unit, summary.previousAverage, currency),
+      formattedDelta(summary.deltaPct),
+      summary.trend,
+      summary.status,
+      formatted(def.unit, summary.threshold, currency),
     );
+    lines.push(`| ${cells.join(" | ")} |`);
+  }
+  if (notes.length > 0) {
+    lines.push("", ...notes);
   }
 
   for (const result of results) {
@@ -534,7 +548,7 @@ function renderReleaseStatus(app: string, tracks: TrackInfo[]): string {
 }
 
 export function createServer({ config, client, now }: ServerDeps): ToolServer {
-  const server = new ToolServer({ name: "play-console-insights", version: "0.2.0" });
+  const server = new ToolServer({ name: "play-console-insights", version: "0.3.0" });
   const clock = typeof now === "function" ? now : () => now ?? new Date();
 
   server.registerTool(
@@ -587,6 +601,7 @@ export function createServer({ config, client, now }: ServerDeps): ToolServer {
           label: def.label,
           source: def.source,
           unit: def.unit,
+          aggregation: def.aggregation,
           granularities: def.granularities,
           dimensions: def.dimensions,
           threshold: def.badBehaviorThreshold ?? null,
@@ -595,12 +610,12 @@ export function createServer({ config, client, now }: ServerDeps): ToolServer {
         const lines = [
           "# KPI catalog",
           "",
-          "| ID | Label | Source | Unit | Granularities | Dimensions | Threshold | Description |",
-          "| --- | --- | --- | --- | --- | --- | --- | --- |",
+          "| ID | Label | Source | Unit | Aggregation | Granularities | Dimensions | Threshold | Description |",
+          "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
         ];
         for (const def of entries) {
           lines.push(
-            `| ${def.id} | ${cell(def.label)} | ${def.source} | ${def.unit} | ${def.granularities.join(
+            `| ${def.id} | ${cell(def.label)} | ${def.source} | ${def.unit} | ${def.aggregation} | ${def.granularities.join(
               ", ",
             )} | ${def.dimensions.length === 0 ? "—" : def.dimensions.join(", ")} | ${
               def.threshold === null ? "—" : String(def.threshold)
@@ -713,6 +728,7 @@ export function createServer({ config, client, now }: ServerDeps): ToolServer {
         const vitalsDefs = defs.filter((def) => def.source === "reporting");
         const reportDefs = defs.filter((def) => def.source !== "reporting");
         const freshnessOutput: Record<string, string | null> = {};
+        const notes: string[] = [];
         const cutoffs = new Map<string, string | null>();
         const today = toDateString(clock());
 
@@ -796,6 +812,7 @@ export function createServer({ config, client, now }: ServerDeps): ToolServer {
                 breakdown: args.breakdown,
                 filter: args.filter,
                 cohort,
+                notes,
               }),
               group.from,
               group.to,
@@ -822,6 +839,7 @@ export function createServer({ config, client, now }: ServerDeps): ToolServer {
                 breakdown: args.breakdown,
                 filter: args.filter,
                 cohort,
+                notes,
               }),
               previousFrom,
               previousTo,
@@ -969,6 +987,7 @@ export function createServer({ config, client, now }: ServerDeps): ToolServer {
               granularity,
               args.breakdown,
               freshnessOutput,
+              notes,
               results,
             ),
             output,
@@ -984,7 +1003,7 @@ export function createServer({ config, client, now }: ServerDeps): ToolServer {
     {
       title: "Sync monthly reports",
       description:
-        "Download Play Console monthly reports (installs, ratings, store performance, revenue) from Cloud Storage into the local cache. Use it before querying report KPIs when the local cache is empty.",
+        "Download Play Console monthly reports (installs, ratings, store performance, crashes, subscriptions, revenue) from Cloud Storage into the local cache. Use it before querying report KPIs when the local cache is empty.",
       inputSchema: z.object({
         app: z
           .string()

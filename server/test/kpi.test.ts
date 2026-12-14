@@ -120,6 +120,54 @@ describe("summarize", () => {
     expect(moreUsers.trend).toBe("better");
   });
 
+  it("treats stock KPIs as levels with no total and a latest-to-latest delta", () => {
+    const active = getKpi("active_device_installs");
+    const summary = summarize(
+      active,
+      [
+        point(active.id, "2026-12-10", 42000),
+        point(active.id, "2026-12-11", 43000),
+      ],
+      [point(active.id, "2026-12-09", 40000)],
+    );
+    expect(summary.total).toBeNull();
+    expect(summary.latest).toBe(43000);
+    expect(summary.average).toBe(42500);
+    expect(summary.previousAverage).toBe(40000);
+    expect(summary.delta).toBe(3000);
+    expect(summary.deltaPct).toBeCloseTo(7.5, 10);
+    expect(summary.trend).toBe("better");
+    expect(summary.status).toBe("no_threshold");
+  });
+
+  it("compares the 28-day value with the threshold when it is present", () => {
+    const latest = point(crashRate.id, "2026-12-11", 0.01);
+    latest.rolling28d = 0.0112;
+    const summary = summarize(crashRate, [latest], []);
+    expect(summary.latest).toBeCloseTo(0.01, 10);
+    expect(summary.rolling28d).toBeCloseTo(0.0112, 10);
+    expect(summary.status).toBe("over_threshold");
+
+    const under = point(crashRate.id, "2026-12-11", 0.0105);
+    under.rolling28d = 0.0108;
+    expect(summarize(crashRate, [under], []).status).toBe("ok");
+  });
+
+  it("uses the per-device threshold when asked", () => {
+    const summary = summarize(
+      crashRate,
+      [point(crashRate.id, "2026-12-11", 0.05)],
+      [],
+      { perDevice: true },
+    );
+    expect(summary.threshold).toBe(0.08);
+    expect(summary.status).toBe("ok");
+
+    const overall = summarize(crashRate, [point(crashRate.id, "2026-12-11", 0.05)], []);
+    expect(overall.threshold).toBe(0.0109);
+    expect(overall.status).toBe("over_threshold");
+  });
+
   it("has a null deltaPct and unknown trend when the previous average is zero", () => {
     const summary = summarize(
       crashRate,

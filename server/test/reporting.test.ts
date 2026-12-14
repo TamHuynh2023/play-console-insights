@@ -85,7 +85,12 @@ describe("queryKpis", () => {
     );
 
     const body = client.requests[0]?.body as RecordedBody | undefined;
-    expect(body?.metrics).toEqual(["userPerceivedCrashRate", "crashRate", "distinctUsers"]);
+    expect(body?.metrics).toEqual([
+      "userPerceivedCrashRate",
+      "userPerceivedCrashRate28dUserWeighted",
+      "crashRate",
+      "distinctUsers",
+    ]);
     expect(body?.dimensions).toEqual([]);
     expect(body?.timelineSpec).toEqual({
       aggregationPeriod: "DAILY",
@@ -200,6 +205,74 @@ describe("queryKpis", () => {
     expect(points).toHaveLength(2);
     expect(client.requests).toHaveLength(2);
     expect((client.requests[1]?.body as RecordedBody | undefined)?.pageToken).toBe("next-page");
+  });
+
+  it("keeps fraction-shaped ratio values and adds no note", async () => {
+    const client = new MockClient([
+      {
+        rows: [
+          {
+            aggregationPeriod: "DAILY",
+            startTime: { year: 2026, month: 12, day: 10 },
+            dimensions: [],
+            metrics: [
+              { metric: "userPerceivedCrashRate", decimalValue: { value: "0.012" } },
+              {
+                metric: "userPerceivedCrashRate28dUserWeighted",
+                decimalValue: { value: "0.011" },
+              },
+              { metric: "distinctUsers", decimalValue: { value: "1000" } },
+            ],
+          },
+        ],
+      },
+    ]);
+    const notes: string[] = [];
+    const points = await queryKpis(client, {
+      app: "com.example.app",
+      kpis: [getKpi("user_perceived_crash_rate")],
+      from: "2026-12-10",
+      to: "2026-12-10",
+      granularity: "daily",
+      notes,
+    });
+    expect(points[0]?.value).toBeCloseTo(0.012, 10);
+    expect(points[0]?.rolling28d).toBeCloseTo(0.011, 10);
+    expect(notes).toEqual([]);
+  });
+
+  it("treats a percent-shaped response as percentages and notes the conversion", async () => {
+    const client = new MockClient([
+      {
+        rows: [
+          {
+            aggregationPeriod: "DAILY",
+            startTime: { year: 2026, month: 12, day: 10 },
+            dimensions: [],
+            metrics: [
+              { metric: "userPerceivedCrashRate", decimalValue: { value: "1.2" } },
+              {
+                metric: "userPerceivedCrashRate28dUserWeighted",
+                decimalValue: { value: "1.1" },
+              },
+              { metric: "distinctUsers", decimalValue: { value: "1000" } },
+            ],
+          },
+        ],
+      },
+    ]);
+    const notes: string[] = [];
+    const points = await queryKpis(client, {
+      app: "com.example.app",
+      kpis: [getKpi("user_perceived_crash_rate")],
+      from: "2026-12-10",
+      to: "2026-12-10",
+      granularity: "daily",
+      notes,
+    });
+    expect(points[0]?.value).toBeCloseTo(0.012, 10);
+    expect(points[0]?.rolling28d).toBeCloseTo(0.011, 10);
+    expect(notes).toEqual(["Google returned percentages; converted."]);
   });
 });
 

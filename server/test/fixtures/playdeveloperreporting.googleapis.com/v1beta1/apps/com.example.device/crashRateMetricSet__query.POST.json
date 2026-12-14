@@ -1,0 +1,97 @@
+{
+  "rows": [
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 12,
+        "day": 5,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [
+        {
+          "dimension": "deviceModel",
+          "stringValue": "Pixel 7"
+        }
+      ],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0500"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "100000"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 12,
+        "day": 6,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [
+        {
+          "dimension": "deviceModel",
+          "stringValue": "Pixel 7"
+        }
+      ],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0500"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "100000"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 12,
+        "day": 7,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [
+        {
+          "dimension": "deviceModel",
+          "stringValue": "Pixel 7"
+        }
+      ],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0500"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "100000"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -10,11 +10,11 @@ Play Console Insights is an independent open-source project. It is not affiliate
 
 | Area | Data | Source |
 | --- | --- | --- |
-| Stability | Crash and ANR rates (user-perceived and overall), slow starts, slow rendering, excessive wakeups, stuck wakelocks, memory kills, error counts, against Google Play's bad behavior thresholds | Play Developer Reporting API |
+| Stability | Crash and ANR rates (user-perceived and overall, with Google's 28-day user-weighted rate), slow starts, slow rendering, excessive wakeups, stuck wakelocks, memory kills, error counts, against Google Play's bad behavior thresholds (1.09% crash, 0.47% ANR, 8% per phone model); daily crash and ANR counts | Play Developer Reporting API, reports bucket |
 | Issues | Anomalies, top crash and ANR clusters with Play Console links | Play Developer Reporting API |
-| Growth | Installs and uninstalls (user and device), active devices, store listing visitors, acquisitions and conversion | Play Console monthly reports bucket |
+| Growth | Installs, uninstalls and upgrades (user and device), installs on active devices, current and total user installs, store listing visitors, acquisitions and conversion | Play Console monthly reports bucket |
 | Ratings | Daily and total average rating, and reviews from about the last 7 days | Reports bucket, Android Publisher API |
-| Revenue | Net and gross revenue by day and country | Reports bucket (earnings) |
+| Revenue | Net and gross revenue by day and country; new, canceled and active subscriptions | Reports bucket (earnings, subscriptions) |
 | Releases | Every track's releases, status and rollout percentage | Android Publisher API |
 
 Every KPI can be compared with the previous period and broken down by app version, Android version, device, country or traffic source, where Google provides that dimension.

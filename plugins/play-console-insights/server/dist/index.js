@@ -481,10 +481,13 @@ var KPI_CATALOG = [
     metricSet: "crashRateMetricSet",
     apiMetric: "userPerceivedCrashRate",
     unit: "ratio",
+    aggregation: "rate",
     betterWhen: "lower",
     granularities: ["daily", "hourly"],
     dimensions: REPORTING_DIMENSIONS,
     badBehaviorThreshold: 0.0109,
+    perDeviceThreshold: 0.08,
+    rolling28dMetric: "userPerceivedCrashRate28dUserWeighted",
     description: "Share of active users who saw the app crash while using it."
   },
   {
@@ -494,6 +497,7 @@ var KPI_CATALOG = [
     metricSet: "crashRateMetricSet",
     apiMetric: "crashRate",
     unit: "ratio",
+    aggregation: "rate",
     betterWhen: "lower",
     granularities: ["daily", "hourly"],
     dimensions: REPORTING_DIMENSIONS,
@@ -506,10 +510,13 @@ var KPI_CATALOG = [
     metricSet: "anrRateMetricSet",
     apiMetric: "userPerceivedAnrRate",
     unit: "ratio",
+    aggregation: "rate",
     betterWhen: "lower",
     granularities: ["daily", "hourly"],
     dimensions: REPORTING_DIMENSIONS,
     badBehaviorThreshold: 47e-4,
+    perDeviceThreshold: 0.08,
+    rolling28dMetric: "userPerceivedAnrRate28dUserWeighted",
     description: "Share of active users who saw the app become unresponsive while using it."
   },
   {
@@ -519,6 +526,7 @@ var KPI_CATALOG = [
     metricSet: "anrRateMetricSet",
     apiMetric: "anrRate",
     unit: "ratio",
+    aggregation: "rate",
     betterWhen: "lower",
     granularities: ["daily", "hourly"],
     dimensions: REPORTING_DIMENSIONS,
@@ -531,6 +539,7 @@ var KPI_CATALOG = [
     metricSet: "slowStartRateMetricSet",
     apiMetric: "slowStartRate",
     unit: "ratio",
+    aggregation: "rate",
     betterWhen: "lower",
     granularities: ["daily"],
     dimensions: REPORTING_DIMENSIONS,
@@ -543,6 +552,7 @@ var KPI_CATALOG = [
     metricSet: "slowRenderingRateMetricSet",
     apiMetric: "slowRenderingRate30Fps",
     unit: "ratio",
+    aggregation: "rate",
     betterWhen: "lower",
     granularities: ["daily"],
     dimensions: REPORTING_DIMENSIONS,
@@ -555,6 +565,7 @@ var KPI_CATALOG = [
     metricSet: "excessiveWakeupRateMetricSet",
     apiMetric: "excessiveWakeupRate",
     unit: "ratio",
+    aggregation: "rate",
     betterWhen: "lower",
     granularities: ["daily"],
     dimensions: REPORTING_DIMENSIONS,
@@ -567,6 +578,7 @@ var KPI_CATALOG = [
     metricSet: "stuckBackgroundWakelockRateMetricSet",
     apiMetric: "stuckBgWakelockRate",
     unit: "ratio",
+    aggregation: "rate",
     betterWhen: "lower",
     granularities: ["daily"],
     dimensions: REPORTING_DIMENSIONS,
@@ -579,6 +591,7 @@ var KPI_CATALOG = [
     metricSet: "lmkRateMetricSet",
     apiMetric: "userPerceivedLmkRate",
     unit: "ratio",
+    aggregation: "rate",
     betterWhen: "lower",
     granularities: ["daily"],
     dimensions: REPORTING_DIMENSIONS,
@@ -591,6 +604,7 @@ var KPI_CATALOG = [
     metricSet: "errorCountMetricSet",
     apiMetric: "errorReportCount",
     unit: "count",
+    aggregation: "sum",
     betterWhen: "lower",
     granularities: ["daily"],
     dimensions: REPORTING_DIMENSIONS,
@@ -603,6 +617,7 @@ var KPI_CATALOG = [
     metricSet: "crashRateMetricSet",
     apiMetric: "distinctUsers",
     unit: "count",
+    aggregation: "level",
     betterWhen: "higher",
     granularities: ["daily", "hourly"],
     dimensions: REPORTING_DIMENSIONS,
@@ -613,6 +628,7 @@ var KPI_CATALOG = [
     label: "Daily device installs",
     source: statsSource,
     unit: "count",
+    aggregation: "sum",
     betterWhen: "higher",
     dimensions: installDimensions,
     description: "Devices that installed the app for the first time on each day."
@@ -622,6 +638,7 @@ var KPI_CATALOG = [
     label: "Daily device uninstalls",
     source: statsSource,
     unit: "count",
+    aggregation: "sum",
     betterWhen: "lower",
     dimensions: installDimensions,
     description: "Devices that removed the app on each day."
@@ -631,6 +648,7 @@ var KPI_CATALOG = [
     label: "Daily user installs",
     source: statsSource,
     unit: "count",
+    aggregation: "sum",
     betterWhen: "higher",
     dimensions: installDimensions,
     description: "Users who installed the app for the first time on each day."
@@ -640,42 +658,107 @@ var KPI_CATALOG = [
     label: "Daily user uninstalls",
     source: statsSource,
     unit: "count",
+    aggregation: "sum",
     betterWhen: "lower",
     dimensions: installDimensions,
     description: "Users who uninstalled the app on each day."
+  }),
+  gcsKpi({
+    id: "daily_device_upgrades",
+    label: "Daily device upgrades",
+    source: statsSource,
+    unit: "count",
+    aggregation: "sum",
+    betterWhen: "higher",
+    dimensions: installDimensions,
+    description: "Devices that upgraded the app to a new version on each day."
   }),
   gcsKpi({
     id: "active_device_installs",
     label: "Active device installs",
     source: statsSource,
     unit: "count",
+    aggregation: "level",
     betterWhen: "higher",
     dimensions: installDimensions,
-    description: "Devices with the app installed that were active on each day."
+    description: "Installs on active devices: devices with the app installed that were active on each day."
+  }),
+  gcsKpi({
+    id: "current_device_installs",
+    label: "Current device installs",
+    source: statsSource,
+    unit: "count",
+    aggregation: "level",
+    betterWhen: "higher",
+    dimensions: installDimensions,
+    description: "Devices with the app currently installed, as of each day."
+  }),
+  gcsKpi({
+    id: "current_user_installs",
+    label: "Current user installs",
+    source: statsSource,
+    unit: "count",
+    aggregation: "level",
+    betterWhen: "higher",
+    dimensions: installDimensions,
+    description: "Users with the app currently installed, as of each day."
+  }),
+  gcsKpi({
+    id: "total_user_installs",
+    label: "Total user installs",
+    source: statsSource,
+    unit: "count",
+    aggregation: "level",
+    betterWhen: "higher",
+    dimensions: installDimensions,
+    description: "Total installs by users, including repeat installs."
   }),
   gcsKpi({
     id: "install_events",
     label: "Install events",
     source: statsSource,
     unit: "count",
+    aggregation: "sum",
     betterWhen: "higher",
     dimensions: installDimensions,
-    description: "Install events recorded by Play for the app."
+    description: "Legacy column, present only in older exports."
   }),
   gcsKpi({
     id: "uninstall_events",
     label: "Uninstall events",
     source: statsSource,
     unit: "count",
+    aggregation: "sum",
     betterWhen: "lower",
     dimensions: installDimensions,
-    description: "Uninstall events recorded by Play for the app."
+    description: "Legacy column, present only in older exports."
+  }),
+  gcsKpi({
+    id: "daily_crashes",
+    label: "Daily crashes",
+    source: statsSource,
+    unit: "count",
+    aggregation: "sum",
+    betterWhen: "lower",
+    dimensions: ["app_version"],
+    description: "Raw daily crash count from the Play Console crashes report, unlike the Android vitals crash rate."
+  }),
+  gcsKpi({
+    id: "daily_anrs",
+    label: "Daily ANRs",
+    source: statsSource,
+    unit: "count",
+    aggregation: "sum",
+    betterWhen: "lower",
+    dimensions: ["app_version"],
+    description: "Raw daily ANR count from the Play Console crashes report, unlike the Android vitals ANR rate."
   }),
   gcsKpi({
     id: "daily_average_rating",
     label: "Daily average rating",
     source: statsSource,
     unit: "stars",
+    aggregation: "rate",
     betterWhen: "higher",
     dimensions: ratingDimensions,
     description: "Average star rating users gave the app on each day."
@@ -685,6 +768,7 @@ var KPI_CATALOG = [
     label: "Total average rating",
     source: statsSource,
     unit: "stars",
+    aggregation: "level",
     betterWhen: "higher",
     dimensions: ratingDimensions,
     description: "Cumulative average star rating for the app."
@@ -694,6 +778,7 @@ var KPI_CATALOG = [
     label: "Store listing visitors",
     source: statsSource,
     unit: "count",
+    aggregation: "sum",
     betterWhen: "higher",
     dimensions: listingDimensions,
     description: "People who visited the Play Store listing."
@@ -703,6 +788,7 @@ var KPI_CATALOG = [
     label: "Store listing acquisitions",
     source: statsSource,
     unit: "count",
+    aggregation: "sum",
     betterWhen: "higher",
     dimensions: listingDimensions,
     description: "People who acquired the app after visiting the store listing."
@@ -712,15 +798,47 @@ var KPI_CATALOG = [
     label: "Store listing conversion rate",
     source: statsSource,
     unit: "ratio",
+    aggregation: "rate",
     betterWhen: "higher",
     dimensions: listingDimensions,
     description: "Share of store listing visitors who acquired the app."
+  }),
+  gcsKpi({
+    id: "new_subscriptions",
+    label: "New subscriptions",
+    source: financeSource,
+    unit: "count",
+    aggregation: "sum",
+    betterWhen: "higher",
+    dimensions: ["country"],
+    description: "Subscriptions started on each day, summed across products."
+  }),
+  gcsKpi({
+    id: "canceled_subscriptions",
+    label: "Canceled subscriptions",
+    source: financeSource,
+    unit: "count",
+    aggregation: "sum",
+    betterWhen: "lower",
+    dimensions: ["country"],
+    description: "Subscriptions canceled on each day, summed across products."
+  }),
+  gcsKpi({
+    id: "active_subscriptions",
+    label: "Active subscriptions",
+    source: financeSource,
+    unit: "count",
+    aggregation: "level",
+    betterWhen: "higher",
+    dimensions: ["country"],
+    description: "Active subscriptions on each day, summed across products."
   }),
   gcsKpi({
     id: "revenue_net",
     label: "Net revenue",
     source: financeSource,
     unit: "currency",
+    aggregation: "sum",
     betterWhen: "higher",
     dimensions: revenueDimensions,
     description: "Net revenue after fees, taxes and refunds."
@@ -730,6 +848,7 @@ var KPI_CATALOG = [
     label: "Gross revenue",
     source: financeSource,
     unit: "currency",
+    aggregation: "sum",
     betterWhen: "higher",
     dimensions: revenueDimensions,
     description: "Gross revenue from charges before fees, taxes and refunds."
@@ -811,14 +930,24 @@ function latestPoint(points) {
   }
   return latest;
 }
-function summarize(def, current, previous) {
+function summarize(def, current, previous, options) {
   const currentOverall = overallPoints(current);
   const previousOverall = overallPoints(previous);
   const currentAverage = average(currentOverall, def.unit);
   const previousAverage = average(previousOverall, def.unit);
   const latest = latestPoint(currentOverall);
-  const delta = currentAverage === null || previousAverage === null ? null : currentAverage - previousAverage;
-  const deltaPct = delta === null || previousAverage === null || previousAverage === 0 ? null : delta / previousAverage * 100;
+  const latestValue = latest?.value ?? null;
+  const previousLatest = latestPoint(previousOverall)?.value ?? null;
+  const rolling28d = latest?.rolling28d ?? null;
+  let delta;
+  let deltaPct;
+  if (def.aggregation === "level") {
+    delta = latestValue === null || previousLatest === null ? null : latestValue - previousLatest;
+    deltaPct = delta === null || previousLatest === null || previousLatest === 0 ? null : delta / previousLatest * 100;
+  } else {
+    delta = currentAverage === null || previousAverage === null ? null : currentAverage - previousAverage;
+    deltaPct = delta === null || previousAverage === null || previousAverage === 0 ? null : delta / previousAverage * 100;
+  }
   let trend = "unknown";
   if (delta !== null && deltaPct !== null) {
     if (Math.abs(deltaPct) < 2) {
@@ -829,21 +958,22 @@ function summarize(def, current, previous) {
       trend = delta > 0 ? "better" : "worse";
     }
   }
-  const threshold = def.badBehaviorThreshold ?? null;
+  const threshold = options?.perDevice === true ? def.perDeviceThreshold ?? def.badBehaviorThreshold ?? null : def.badBehaviorThreshold ?? null;
   let status;
   if (currentOverall.length === 0 || currentAverage === null) {
     status = "no_data";
   } else if (threshold === null) {
     status = "no_threshold";
   } else {
-    status = currentAverage > threshold ? "over_threshold" : "ok";
+    status = (rolling28d ?? currentAverage) > threshold ? "over_threshold" : "ok";
   }
   return {
     kpi: def.id,
     unit: def.unit,
-    latest: latest?.value ?? null,
+    latest: latestValue,
+    rolling28d,
     average: currentAverage,
-    total: total(currentOverall, def.unit),
+    total: def.aggregation === "sum" ? total(currentOverall, def.unit) : null,
     previousAverage,
     delta,
     deltaPct,
@@ -1242,6 +1372,7 @@ async function searchApps(client) {
   } while (pageToken !== void 0 && pageToken !== "");
   return apps;
 }
+var PERCENT_CONVERTED_NOTE = "Google returned percentages; converted.";
 function pad2(value) {
   return String(value).padStart(2, "0");
 }
@@ -1359,7 +1490,39 @@ function dimensionMap(row) {
   }
   return dims;
 }
-function mapRows(rows, kpis, app, granularity) {
+function ratioMetricNames(kpis) {
+  const names = /* @__PURE__ */ new Set();
+  for (const kpi of kpis) {
+    if (kpi.unit !== "ratio") {
+      continue;
+    }
+    names.add(kpi.apiMetric);
+    if (kpi.rolling28dMetric !== void 0) {
+      names.add(kpi.rolling28dMetric);
+    }
+  }
+  return names;
+}
+function responseUsesPercent(rows, ratioMetrics) {
+  for (const row of rows) {
+    for (const metric of row.metrics ?? []) {
+      if (metric.metric === void 0 || !ratioMetrics.has(metric.metric)) {
+        continue;
+      }
+      const value = metric.decimalValue?.value;
+      if (value === void 0 || value === "") {
+        continue;
+      }
+      const parsed = Number(value);
+      if (Number.isFinite(parsed) && parsed > 1) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+function mapRows(rows, kpis, app, granularity, percent) {
+  const scale = percent ? 0.01 : 1;
   const points = [];
   for (const row of rows) {
     if (row.startTime === void 0) {
@@ -1377,13 +1540,22 @@ function mapRows(rows, kpis, app, granularity) {
       if (rawValue === null) {
         continue;
       }
-      const value = Number(rawValue);
+      const value = Number(rawValue) * (kpi.unit === "ratio" ? scale : 1);
       if (!Number.isFinite(value)) {
         continue;
       }
       const point = { kpi: kpi.id, app, date, value, dims: { ...dims } };
       if (users !== void 0 && Number.isFinite(users)) {
         point.users = users;
+      }
+      if (kpi.rolling28dMetric !== void 0) {
+        const rawRolling = metricValue(row, kpi.rolling28dMetric);
+        if (rawRolling !== null) {
+          const rolling28d = Number(rawRolling) * scale;
+          if (Number.isFinite(rolling28d)) {
+            point.rolling28d = rolling28d;
+          }
+        }
       }
       points.push(point);
     }
@@ -1403,10 +1575,19 @@ async function queryKpis(client, options) {
   const filter = renderFilter(options.filter);
   const points = [];
   for (const [metricSet, group] of groups) {
+    const metricNames = [];
+    for (const kpi of group) {
+      metricNames.push(kpi.apiMetric);
+      if (kpi.rolling28dMetric !== void 0) {
+        metricNames.push(kpi.rolling28dMetric);
+      }
+    }
+    metricNames.push("distinctUsers");
+    const ratioMetrics = ratioMetricNames(group);
     let pageToken;
     do {
       const body = {
-        metrics: Array.from(/* @__PURE__ */ new Set([...group.map((kpi) => kpi.apiMetric), "distinctUsers"])),
+        metrics: Array.from(new Set(metricNames)),
         dimensions: options.breakdown === void 0 ? [] : [options.breakdown],
         timelineSpec: buildTimeline(options.from, options.to, options.granularity),
         userCohort: options.cohort ?? "OS_PUBLIC",
@@ -1423,7 +1604,12 @@ async function queryKpis(client, options) {
         url: `${BASE_URL2}/apps/${encodeURIComponent(options.app)}/${metricSet}:query`,
         body
       });
-      points.push(...mapRows(response.rows ?? [], group, options.app, options.granularity));
+      const rows = response.rows ?? [];
+      const percent = responseUsesPercent(rows, ratioMetrics);
+      if (percent && options.notes !== void 0 && !options.notes.includes(PERCENT_CONVERTED_NOTE)) {
+        options.notes.push(PERCENT_CONVERTED_NOTE);
+      }
+      points.push(...mapRows(rows, group, options.app, options.granularity, percent));
       pageToken = response.nextPageToken;
     } while (pageToken !== void 0 && pageToken !== "");
   }
@@ -1685,10 +1871,12 @@ function summarizeBreakdown(def, dimension, current, previous) {
     return byUsers !== 0 ? byUsers : left[0].localeCompare(right[0]);
   }).slice(0, 10).map(([value, slice]) => ({
     value,
-    summary: summarize(def, slice.current, slice.previous)
+    summary: summarize(def, slice.current, slice.previous, {
+      perDevice: dimension === "deviceModel"
+    })
   }));
 }
-function renderKpiQueryText(app, requestedFrom, requestedTo, granularity, breakdown, freshness, results) {
+function renderKpiQueryText(app, requestedFrom, requestedTo, granularity, breakdown, freshness, notes, results) {
   const lines = [
     `# Play KPIs for ${app}`,
     "",
@@ -1701,28 +1889,45 @@ function renderKpiQueryText(app, requestedFrom, requestedTo, granularity, breakd
     lines.push(`Freshness (latest end date): ${freshnessParts.join(", ")}`);
   }
   const withTotal = results.some((result) => showTotal(result.def.unit));
-  lines.push(
-    "",
-    withTotal ? "| KPI | Latest | Average | Total | Previous | \u0394 | Trend | Status | Threshold |" : "| KPI | Latest | Average | Previous | \u0394 | Trend | Status | Threshold |",
-    withTotal ? "| --- | ---: | ---: | ---: | ---: | ---: | --- | --- | ---: |" : "| --- | ---: | ---: | ---: | ---: | --- | --- | ---: |"
+  const withRolling = results.some((result) => result.def.rolling28dMetric !== void 0);
+  const header = ["KPI", "Latest"];
+  if (withRolling) {
+    header.push("28-day (Google)");
+  }
+  header.push("Average");
+  if (withTotal) {
+    header.push("Total");
+  }
+  header.push("Previous", "\u0394", "Trend", "Status", "Threshold");
+  const align = header.map(
+    (name) => name === "KPI" || name === "Trend" || name === "Status" ? "---" : "---:"
   );
+  lines.push("", `| ${header.join(" | ")} |`, `| ${align.join(" | ")} |`);
   for (const result of results) {
     const { def, summary } = result;
     const currency = seriesCurrency(result.series);
-    const totalCell = withTotal ? ` ${formatted(def.unit, summary.total, currency)} |` : "";
-    lines.push(
-      `| ${cell(def.label)} | ${formatted(def.unit, summary.latest, currency)} | ${formatted(
-        def.unit,
-        summary.average,
-        currency
-      )} |${totalCell} ${formatted(def.unit, summary.previousAverage, currency)} | ${formattedDelta(
-        summary.deltaPct
-      )} | ${summary.trend} | ${summary.status} | ${formatted(
-        def.unit,
-        summary.threshold,
-        currency
-      )} |`
+    const cells = [
+      cell(def.label),
+      formatted(def.unit, summary.latest, currency)
+    ];
+    if (withRolling) {
+      cells.push(formatted(def.unit, summary.rolling28d, currency));
+    }
+    cells.push(formatted(def.unit, summary.average, currency));
+    if (withTotal) {
+      cells.push(formatted(def.unit, summary.total, currency));
+    }
+    cells.push(
+      formatted(def.unit, summary.previousAverage, currency),
+      formattedDelta(summary.deltaPct),
+      summary.trend,
+      summary.status,
+      formatted(def.unit, summary.threshold, currency)
     );
+    lines.push(`| ${cells.join(" | ")} |`);
+  }
+  if (notes.length > 0) {
+    lines.push("", ...notes);
   }
   for (const result of results) {
     const { def, series } = result;
@@ -1913,7 +2118,7 @@ function renderReleaseStatus(app, tracks) {
   return lines.join("\n");
 }
 function createServer({ config, client, now }) {
-  const server = new ToolServer({ name: "play-console-insights", version: "0.2.0" });
+  const server = new ToolServer({ name: "play-console-insights", version: "0.3.0" });
   const clock = typeof now === "function" ? now : () => now ?? /* @__PURE__ */ new Date();
   server.registerTool(
     "apps_list",
@@ -1954,6 +2159,7 @@ function createServer({ config, client, now }) {
         label: def.label,
         source: def.source,
         unit: def.unit,
+        aggregation: def.aggregation,
         granularities: def.granularities,
         dimensions: def.dimensions,
         threshold: def.badBehaviorThreshold ?? null,
@@ -1962,12 +2168,12 @@ function createServer({ config, client, now }) {
       const lines = [
         "# KPI catalog",
         "",
-        "| ID | Label | Source | Unit | Granularities | Dimensions | Threshold | Description |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- |"
+        "| ID | Label | Source | Unit | Aggregation | Granularities | Dimensions | Threshold | Description |",
+        "| --- | --- | --- | --- | --- | --- | --- | --- | --- |"
       ];
       for (const def of entries) {
         lines.push(
-          `| ${def.id} | ${cell(def.label)} | ${def.source} | ${def.unit} | ${def.granularities.join(
+          `| ${def.id} | ${cell(def.label)} | ${def.source} | ${def.unit} | ${def.aggregation} | ${def.granularities.join(
             ", "
           )} | ${def.dimensions.length === 0 ? "\u2014" : def.dimensions.join(", ")} | ${def.threshold === null ? "\u2014" : String(def.threshold)} | ${cell(def.description)} |`
         );
@@ -2039,6 +2245,7 @@ function createServer({ config, client, now }) {
       const vitalsDefs = defs.filter((def) => def.source === "reporting");
       const reportDefs = defs.filter((def) => def.source !== "reporting");
       const freshnessOutput = {};
+      const notes = [];
       const cutoffs = /* @__PURE__ */ new Map();
       const today = toDateString(clock());
       let store = null;
@@ -2056,7 +2263,7 @@ function createServer({ config, client, now }) {
           }
         }
         if (reportDefs.length > 0) {
-          const { openStore } = await import("./chunks/store-BY5NZUXL.js");
+          const { openStore } = await import("./chunks/store-I54BJOTN.js");
           store = openStore(resolveDataDir(config));
           const coverage = store.coverage(app);
           for (const def of reportDefs) {
@@ -2114,7 +2321,8 @@ function createServer({ config, client, now }) {
               granularity,
               breakdown: args.breakdown,
               filter: args.filter,
-              cohort
+              cohort,
+              notes
             }),
             group.from,
             group.to
@@ -2140,7 +2348,8 @@ function createServer({ config, client, now }) {
               granularity,
               breakdown: args.breakdown,
               filter: args.filter,
-              cohort
+              cohort,
+              notes
             }),
             previousFrom,
             previousTo
@@ -2277,6 +2486,7 @@ function createServer({ config, client, now }) {
             granularity,
             args.breakdown,
             freshnessOutput,
+            notes,
             results
           ),
           output
@@ -2290,7 +2500,7 @@ function createServer({ config, client, now }) {
     "reports_sync",
     {
       title: "Sync monthly reports",
-      description: "Download Play Console monthly reports (installs, ratings, store performance, revenue) from Cloud Storage into the local cache. Use it before querying report KPIs when the local cache is empty.",
+      description: "Download Play Console monthly reports (installs, ratings, store performance, crashes, subscriptions, revenue) from Cloud Storage into the local cache. Use it before querying report KPIs when the local cache is empty.",
       inputSchema: z3.object({
         app: z3.string().optional().describe(
           "Android package name, such as com.example.app. Defaults to every app in the reports bucket."
@@ -2306,8 +2516,8 @@ function createServer({ config, client, now }) {
         );
       }
       const app = resolveApp(args.app, config.defaultPackage);
-      const { openStore } = await import("./chunks/store-BY5NZUXL.js");
-      const { syncReports } = await import("./chunks/reports-VIVK5I5D.js");
+      const { openStore } = await import("./chunks/store-I54BJOTN.js");
+      const { syncReports } = await import("./chunks/reports-2JDUBNWS.js");
       const store = openStore(resolveDataDir(config));
       try {
         const result = await syncReports(client, store, {
