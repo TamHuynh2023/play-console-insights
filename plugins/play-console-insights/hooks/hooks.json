@@ -1,0 +1,16 @@
+{
+  "description": "Ask the user to confirm every Play Console write action before it is sent to Google.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "mcp__plugin_play-console-insights_play-console-insights__(review_reply|rollout_update)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/confirm-write.mjs\""
+          }
+        ]
+      }
+    ]
+  }
+}

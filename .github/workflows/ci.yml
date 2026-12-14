@@ -1,0 +1,48 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Bundle in the repository matches the source
+        run: git diff --exit-code -- ../plugins/play-console-insights/server/dist
+      - name: Directory file rules (under 256 KiB per file, at most 512 files)
+        working-directory: plugins/play-console-insights
+        run: |
+          big=$(find . -type f ! -name '*.png' -size +255k)
+          if [ -n "$big" ]; then echo "Files of 256 KiB or more:"; echo "$big"; exit 1; fi
+          count=$(find . -type f | wc -l)
+          echo "files: $count"
+          [ "$count" -le 512 ]
+
+  manifest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install -g @anthropic-ai/claude-code
+      - run: claude plugin validate .
+      - run: claude plugin validate plugins/play-console-insights --strict

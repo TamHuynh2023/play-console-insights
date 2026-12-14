@@ -1,0 +1,8 @@
+[
+  {
+    "name": "rollout-watch",
+    "command": "node \"${CLAUDE_PLUGIN_ROOT}/server/dist/monitor.js\" \"${CLAUDE_PLUGIN_DATA}\"",
+    "description": "Google Play release watch: reports when the watched version's crash or ANR rate crosses a threshold",
+    "when": "on-skill-invoke:release-watch"
+  }
+]

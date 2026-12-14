@@ -1,0 +1,3 @@
+# KPI catalog
+
+user_perceived_crash_rate, crash_rate, user_perceived_anr_rate, anr_rate, slow_start_rate, slow_rendering_rate_30fps, excessive_wakeup_rate, stuck_background_wakelock_rate, user_perceived_lmk_rate, error_report_count, daily_active_users_vitals, daily_device_installs, daily_device_uninstalls, daily_user_installs, daily_user_uninstalls, active_device_installs, install_events, uninstall_events, daily_average_rating, total_average_rating, store_listing_visitors, store_listing_acquisitions, store_listing_conversion_rate, revenue_net, revenue_gross
