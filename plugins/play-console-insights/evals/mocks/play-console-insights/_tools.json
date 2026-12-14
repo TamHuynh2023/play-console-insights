@@ -1,0 +1,488 @@
+{
+  "tools": [
+    {
+      "name": "apps_list",
+      "title": "List Play apps",
+      "description": "List the Google Play apps the configured service account can access. Use it when you need a package name for another tool.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "kpi_catalog",
+      "title": "KPI catalog",
+      "description": "List the Android vitals and Play Console report KPIs this server can query, with units, dimensions and thresholds. Use it to find a KPI id or check which breakdowns a KPI supports.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "source": {
+            "description": "Data source to filter by: reporting for Android vitals, gcs_stats for Play Console report stats or gcs_finance for revenue. Defaults to every source.",
+            "type": "string",
+            "enum": [
+              "reporting",
+              "gcs_stats",
+              "gcs_finance"
+            ]
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "kpi_query",
+      "title": "Query Play KPIs",
+      "description": "Query Android vitals and Play Console report KPIs for an app, with period comparison, threshold status and optional breakdowns. Use it to check stability, installs, ratings or revenue over a date range.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "app": {
+            "description": "Android package name, such as com.example.app. Defaults to the plugin's default package.",
+            "type": "string"
+          },
+          "kpis": {
+            "description": "KPI ids from kpi_catalog, such as user_perceived_crash_rate. Pass 1 to 10 ids.",
+            "minItems": 1,
+            "maxItems": 10,
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "from": {
+            "description": "Inclusive date, YYYY-MM-DD. Defaults to the 28 days ending at the latest available data.",
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "to": {
+            "description": "Inclusive date, YYYY-MM-DD. Defaults to the latest available data.",
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "granularity": {
+            "description": "Aggregation period, daily or hourly. Defaults to daily.",
+            "default": "daily",
+            "type": "string",
+            "enum": [
+              "daily",
+              "hourly"
+            ]
+          },
+          "breakdown": {
+            "description": "Split each KPI by this dimension; must be one the KPI supports (see kpi_catalog).",
+            "type": "string",
+            "enum": [
+              "versionCode",
+              "apiLevel",
+              "countryCode",
+              "deviceModel",
+              "deviceBrand",
+              "deviceType",
+              "deviceRamBucket",
+              "country",
+              "app_version",
+              "traffic_source"
+            ]
+          },
+          "filter": {
+            "description": "Extra API filters as key-value pairs, such as versionCode 1252 or countryCode US. Omit for no filter.",
+            "type": "object",
+            "properties": {},
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "compare": {
+            "description": "Compare with the previous period of equal length. Defaults to true.",
+            "default": true,
+            "type": "boolean"
+          },
+          "cohort": {
+            "description": "User cohort, OS_PUBLIC or APP_TESTERS. Defaults to OS_PUBLIC.",
+            "default": "OS_PUBLIC",
+            "type": "string",
+            "enum": [
+              "OS_PUBLIC",
+              "APP_TESTERS"
+            ]
+          }
+        },
+        "required": [
+          "kpis"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "reports_sync",
+      "title": "Sync monthly reports",
+      "description": "Download Play Console monthly reports (installs, ratings, store performance, revenue) from Cloud Storage into the local cache. Use it before querying report KPIs when the local cache is empty.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "app": {
+            "description": "Android package name, such as com.example.app. Defaults to every app in the reports bucket.",
+            "type": "string"
+          },
+          "months": {
+            "description": "How many recent months to sync, 1 to 24. Defaults to 3.",
+            "default": 3,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 24
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "vitals_anomalies",
+      "title": "Vitals anomalies",
+      "description": "List Android vitals anomalies detected for an app. Use it to see spikes Google flagged in crash or ANR metrics.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "app": {
+            "description": "Android package name, such as com.example.app. Defaults to the plugin's default package.",
+            "type": "string"
+          },
+          "from": {
+            "description": "Earliest day to include, YYYY-MM-DD. Defaults to 28 days before today.",
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "vitals_top_issues",
+      "title": "Top vitals issues",
+      "description": "List the top error issues in Android vitals by affected users or report count. Use it to find the crashes and ANRs behind a stability change.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "app": {
+            "description": "Android package name, such as com.example.app. Defaults to the plugin's default package.",
+            "type": "string"
+          },
+          "from": {
+            "description": "Earliest day to include, YYYY-MM-DD. Defaults to 7 days before to.",
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "to": {
+            "description": "Latest day to include, YYYY-MM-DD. Defaults to today.",
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+          },
+          "type": {
+            "description": "Issue type to include, CRASH or ANR. Defaults to both.",
+            "type": "string",
+            "enum": [
+              "CRASH",
+              "ANR"
+            ]
+          },
+          "orderBy": {
+            "description": "Sort by affected users or error reports. Defaults to users.",
+            "default": "users",
+            "type": "string",
+            "enum": [
+              "users",
+              "reports"
+            ]
+          },
+          "limit": {
+            "description": "Maximum number of issues to return, 1 to 50. Defaults to 10.",
+            "default": 10,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 50
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "reviews_list",
+      "title": "List reviews",
+      "description": "List recent user reviews with stars, version, language and any developer reply. Use it to read what users say about a release or find reviews to answer.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "app": {
+            "description": "Android package name, such as com.example.app. Defaults to the plugin's default package.",
+            "type": "string"
+          },
+          "stars": {
+            "description": "Only include reviews with these star ratings, each 1 to 5, such as [1, 2, 3]. Defaults to every rating.",
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5
+            }
+          },
+          "language": {
+            "description": "Only include reviews whose reviewer language matches this code, such as en or de. Defaults to every language.",
+            "type": "string"
+          },
+          "versionCode": {
+            "description": "Only include reviews written on this app version code, such as 1252. Defaults to every version.",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "unansweredOnly": {
+            "description": "Only include reviews without a developer reply. Defaults to false.",
+            "type": "boolean"
+          },
+          "translationLanguage": {
+            "description": "Language code to translate review text into, such as en. Defaults to Google's automatic translation.",
+            "type": "string"
+          },
+          "limit": {
+            "description": "Maximum number of reviews to return after filtering, 1 to 100. Defaults to 30.",
+            "default": 30,
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 100
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "reviews_summary",
+      "title": "Summarize reviews",
+      "description": "Summarize recent reviews with the star distribution, unanswered counts and top versions and languages. Use it to see the rating mix before reading individual reviews.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "app": {
+            "description": "Android package name, such as com.example.app. Defaults to the plugin's default package.",
+            "type": "string"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "release_status",
+      "title": "Release status",
+      "description": "Show every track with its releases, statuses, version codes and rollout percentages. Use it to check what is live or in a staged rollout.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "app": {
+            "description": "Android package name, such as com.example.app. Defaults to the plugin's default package.",
+            "type": "string"
+          }
+        }
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "review_reply",
+      "title": "Reply to a review",
+      "description": "Post or update the public developer reply to one review and return the posted reply. Use it only after the user approves the exact text and write actions are enabled.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "app": {
+            "description": "Android package name, such as com.example.app. Defaults to the plugin's default package.",
+            "type": "string"
+          },
+          "reviewId": {
+            "description": "Review id from reviews_list, such as gp:AOqpTOH... . Required.",
+            "type": "string",
+            "minLength": 1
+          },
+          "text": {
+            "description": "Public reply text, 1 to 350 characters.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 350
+          }
+        },
+        "required": [
+          "reviewId",
+          "text"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "rollout_update",
+      "title": "Update a rollout",
+      "description": "Change the user fraction, halt, resume or complete the active release on a track. Use it only when the user asks for the change and write actions are enabled.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "app": {
+            "description": "Android package name, such as com.example.app. Defaults to the plugin's default package.",
+            "type": "string"
+          },
+          "track": {
+            "description": "Track id to change, such as production or beta. Defaults to production.",
+            "default": "production",
+            "type": "string"
+          },
+          "action": {
+            "description": "Rollout change to apply: set_fraction, halt, resume or complete.",
+            "type": "string",
+            "enum": [
+              "set_fraction",
+              "halt",
+              "resume",
+              "complete"
+            ]
+          },
+          "fraction": {
+            "description": "New user fraction for set_fraction, greater than 0 and less than 1, such as 0.1. Required for set_fraction.",
+            "type": "number"
+          }
+        },
+        "required": [
+          "action"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "release_watch_set",
+      "title": "Watch a release",
+      "description": "Save a release to watch in watch.json so the background monitor checks it hourly. Use it after asking the user to keep watching a rollout.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "app": {
+            "description": "Android package name, such as com.example.app. Defaults to the plugin's default package.",
+            "type": "string"
+          },
+          "versionCode": {
+            "description": "Version code of the release to watch, such as 1252. Required.",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "previousVersionCode": {
+            "description": "Version code to compare against, usually the last stable release, such as 1250. Defaults to no comparison.",
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "versionCode"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    },
+    {
+      "name": "release_watch_clear",
+      "title": "Clear the release watch",
+      "description": "Remove the saved release watch so the background monitor stops checking. Use it when a rollout completes or the user stops watching.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "openWorldHint": true
+      },
+      "execution": {
+        "taskSupport": "forbidden"
+      }
+    }
+  ]
+}
