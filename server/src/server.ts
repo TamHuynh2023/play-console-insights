@@ -1,4 +1,4 @@
-import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import {
@@ -26,8 +26,12 @@ import {
   type Freshness,
   type Granularity,
 } from "./reporting.js";
-import { syncReports } from "./reports.js";
-import { openStore } from "./store.js";
+import type { Store } from "./store.js";
+
+// why: a dynamic import lets esbuild split the MCP SDK so no output file reaches the 256 KiB limit.
+const { McpServer: McpServerClass } = await import(
+  "@modelcontextprotocol/sdk/server/mcp.js"
+);
 
 export type ServerDeps = {
   config: Config;
@@ -44,8 +48,23 @@ type KpiResult = {
   def: KpiDef;
   summary: KpiSummary;
   series: KpiPoint[];
+  from: string;
+  to: string;
+  clampedTo: string | null;
   breakdown?: KpiBreakdown[];
   message?: string;
+};
+
+type KpiRange = {
+  from: string;
+  to: string;
+  clampedTo: string | null;
+};
+
+type KpiGroup = {
+  defs: KpiDef[];
+  from: string;
+  to: string;
 };
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -139,6 +158,54 @@ function inRange(points: KpiPoint[], from: string, to: string): KpiPoint[] {
   });
 }
 
+function kpiRanges(
+  defs: KpiDef[],
+  cutoffs: Map<string, string | null>,
+  requestedFrom: string | undefined,
+  requestedTo: string | undefined,
+  today: string,
+): Map<string, KpiRange> {
+  const ranges = new Map<string, KpiRange>();
+  for (const def of defs) {
+    const cutoff = cutoffs.get(def.id) ?? null;
+    const to =
+      requestedTo === undefined
+        ? cutoff ?? today
+        : cutoff !== null && requestedTo > cutoff
+          ? cutoff
+          : requestedTo;
+    const from = requestedFrom ?? shiftDate(to, -27);
+    ranges.set(def.id, {
+      from,
+      to,
+      clampedTo: requestedTo !== undefined && to !== requestedTo ? to : null,
+    });
+  }
+  return ranges;
+}
+
+function requestedRange(
+  requestedFrom: string | undefined,
+  requestedTo: string | undefined,
+  ranges: Map<string, KpiRange>,
+  today: string,
+): { from: string; to: string } {
+  if (requestedTo !== undefined) {
+    return { from: requestedFrom ?? shiftDate(requestedTo, -27), to: requestedTo };
+  }
+  let from: string | null = null;
+  let to: string | null = null;
+  for (const range of ranges.values()) {
+    if (from === null || range.from < from) {
+      from = range.from;
+    }
+    if (to === null || range.to > to) {
+      to = range.to;
+    }
+  }
+  return { from: requestedFrom ?? from ?? today, to: to ?? today };
+}
+
 function summarizeBreakdown(
   def: KpiDef,
   dimension: string,
@@ -191,22 +258,18 @@ function summarizeBreakdown(
 
 function renderKpiQueryText(
   app: string,
-  from: string,
-  to: string,
+  requestedFrom: string,
+  requestedTo: string,
   granularity: Granularity,
   breakdown: string | undefined,
   freshness: Record<string, string | null>,
   results: KpiResult[],
-  clampedTo: string | null,
 ): string {
   const lines: string[] = [
     `# Play KPIs for ${app}`,
     "",
-    `${from} to ${to} (${granularity})`,
+    `${requestedFrom} to ${requestedTo} (${granularity})`,
   ];
-  if (clampedTo !== null) {
-    lines.push(`Clamped to ${clampedTo} by data freshness.`);
-  }
   const freshnessParts = Object.entries(freshness).map(
     ([metricSet, date]) => `${metricSet}: ${date ?? "unknown"}`,
   );
@@ -248,6 +311,9 @@ function renderKpiQueryText(
     const { def, series } = result;
     const currency = seriesCurrency(series);
     lines.push("", `## ${def.label} (${def.id})`, "");
+    if (result.clampedTo !== null) {
+      lines.push(`Clamped to ${result.clampedTo} by data freshness.`, "");
+    }
     if (breakdown !== undefined && result.breakdown !== undefined) {
       lines.push(
         `| ${breakdown} | Average | Δ | Status |`,
@@ -283,7 +349,7 @@ function renderKpiQueryText(
 }
 
 export function createServer({ config, client, now }: ServerDeps): McpServer {
-  const server = new McpServer({ name: "play-console-insights", version: "0.1.0" });
+  const server = new McpServerClass({ name: "play-console-insights", version: "0.1.0" });
   const clock = typeof now === "function" ? now : () => now ?? new Date();
 
   server.registerTool(
@@ -410,167 +476,227 @@ export function createServer({ config, client, now }: ServerDeps): McpServer {
         const vitalsDefs = defs.filter((def) => def.source === "reporting");
         const reportDefs = defs.filter((def) => def.source !== "reporting");
         const freshnessOutput: Record<string, string | null> = {};
-        const cutoffs: string[] = [];
+        const cutoffs = new Map<string, string | null>();
+        const today = toDateString(clock());
 
-        let store: ReturnType<typeof openStore> | null = null;
+        let store: Store | null = null;
         try {
           if (vitalsDefs.length > 0) {
             const metricSets = Array.from(new Set(vitalsDefs.map((def) => def.metricSet)));
+            const metricCutoffs = new Map<string, string | null>();
             for (const metricSet of metricSets) {
               const freshness = await getFreshness(client, app, metricSet);
               freshnessOutput[metricSet] =
                 granularity === "daily" ? freshness.DAILY ?? null : freshness.HOURLY ?? null;
-              const cutoff = latestDataDate(freshness, granularity);
-              if (cutoff !== null) {
-                cutoffs.push(cutoff);
-              }
+              metricCutoffs.set(metricSet, latestDataDate(freshness, granularity));
+            }
+            for (const def of vitalsDefs) {
+              cutoffs.set(def.id, metricCutoffs.get(def.metricSet) ?? null);
             }
           }
 
           if (reportDefs.length > 0) {
+            const { openStore } = await import("./store.js");
             store = openStore(resolveDataDir(config));
             const coverage = store.coverage(app);
             for (const def of reportDefs) {
               const latest = coverage.find((entry) => entry.kpi === def.id)?.to ?? null;
               freshnessOutput[def.id] = latest;
-              if (latest !== null) {
-                cutoffs.push(latest);
-              }
+              cutoffs.set(def.id, latest);
             }
           }
 
-          const freshnessCutoff =
-            cutoffs.length === 0
-              ? null
-              : cutoffs.reduce((left, right) => (left < right ? left : right));
-          const today = toDateString(clock());
-          const requestedTo = args.to ?? freshnessCutoff ?? today;
-          const effectiveTo =
-            freshnessCutoff !== null && requestedTo > freshnessCutoff
-              ? freshnessCutoff
-              : requestedTo;
-          const effectiveFrom = args.from ?? shiftDate(effectiveTo, -27);
+          let ranges = new Map<string, KpiRange>();
+          let requested = { from: today, to: today };
           try {
-            parseDate(effectiveFrom);
-            parseDate(effectiveTo);
+            ranges = kpiRanges(defs, cutoffs, args.from, args.to, today);
+            requested = requestedRange(args.from, args.to, ranges, today);
+            for (const range of ranges.values()) {
+              parseDate(range.from);
+              parseDate(range.to);
+              if (range.from > range.to) {
+                throw new Error(
+                  `from (${range.from}) must be on or before to (${range.to}).`,
+                );
+              }
+            }
+            parseDate(requested.from);
+            parseDate(requested.to);
           } catch (error) {
             return errorResult(error instanceof Error ? error.message : String(error));
           }
-          if (effectiveFrom > effectiveTo) {
-            return errorResult(`from (${effectiveFrom}) must be on or before to (${effectiveTo}).`);
-          }
 
-          let current: KpiPoint[] = [];
-          if (vitalsDefs.length > 0) {
-            current = await queryKpis(client, {
-              app,
-              kpis: vitalsDefs,
-              from: effectiveFrom,
-              to: effectiveTo,
-              granularity,
-              breakdown: args.breakdown,
-              filter: args.filter,
-              cohort,
-            });
-          }
-          if (store !== null) {
-            current.push(
-              ...store.readPoints({
+          const groupsFor = (groupDefs: KpiDef[]): Map<string, KpiGroup> => {
+            const groups = new Map<string, KpiGroup>();
+            for (const def of groupDefs) {
+              const range = ranges.get(def.id) ?? {
+                from: requested.from,
+                to: requested.to,
+                clampedTo: null,
+              };
+              const key = `${range.from}\u0000${range.to}`;
+              const group = groups.get(key);
+              if (group === undefined) {
+                groups.set(key, { defs: [def], from: range.from, to: range.to });
+              } else {
+                group.defs.push(def);
+              }
+            }
+            return groups;
+          };
+
+          const currentByKpi = new Map<string, KpiPoint[]>();
+          const previousByKpi = new Map<string, KpiPoint[]>();
+
+          for (const group of groupsFor(vitalsDefs).values()) {
+            const currentPoints = inRange(
+              await queryKpis(client, {
                 app,
-                kpis: reportDefs.map((def) => def.id),
-                from: effectiveFrom,
-                to: effectiveTo,
-                dim: args.breakdown,
+                kpis: group.defs,
+                from: group.from,
+                to: group.to,
+                granularity,
+                breakdown: args.breakdown,
+                filter: args.filter,
+                cohort,
               }),
+              group.from,
+              group.to,
             );
-          }
-          current = inRange(current, effectiveFrom, effectiveTo);
-
-          let previous: KpiPoint[] = [];
-          if (compare) {
-            const length = daysBetween(effectiveFrom, effectiveTo) + 1;
-            const previousTo = shiftDate(effectiveFrom, -1);
+            for (const def of group.defs) {
+              currentByKpi.set(
+                def.id,
+                currentPoints.filter((point) => point.kpi === def.id),
+              );
+            }
+            if (!compare) {
+              continue;
+            }
+            const length = daysBetween(group.from, group.to) + 1;
+            const previousTo = shiftDate(group.from, -1);
             const previousFrom = shiftDate(previousTo, -(length - 1));
-            if (vitalsDefs.length > 0) {
-              previous = await queryKpis(client, {
+            const previousPoints = inRange(
+              await queryKpis(client, {
                 app,
-                kpis: vitalsDefs,
+                kpis: group.defs,
                 from: previousFrom,
                 to: previousTo,
                 granularity,
                 breakdown: args.breakdown,
                 filter: args.filter,
                 cohort,
-              });
-            }
-            if (store !== null) {
-              previous.push(
-                ...store.readPoints({
-                  app,
-                  kpis: reportDefs.map((def) => def.id),
-                  from: previousFrom,
-                  to: previousTo,
-                  dim: args.breakdown,
-                }),
+              }),
+              previousFrom,
+              previousTo,
+            );
+            for (const def of group.defs) {
+              previousByKpi.set(
+                def.id,
+                previousPoints.filter((point) => point.kpi === def.id),
               );
             }
-            previous = inRange(previous, previousFrom, previousTo);
           }
 
-          const missing = new Set<string>();
           if (store !== null) {
-            for (const def of reportDefs) {
-              if (current.some((point) => point.kpi === def.id)) {
-                continue;
-              }
-              if (args.breakdown === undefined) {
-                missing.add(def.id);
-                continue;
-              }
-              const overall = store.readPoints({
+            for (const group of groupsFor(reportDefs).values()) {
+              const kpiIds = group.defs.map((def) => def.id);
+              const currentPoints = store.readPoints({
                 app,
-                kpis: [def.id],
-                from: effectiveFrom,
-                to: effectiveTo,
+                kpis: kpiIds,
+                from: group.from,
+                to: group.to,
+                dim: args.breakdown,
               });
-              if (overall.length === 0) {
-                missing.add(def.id);
+              for (const def of group.defs) {
+                currentByKpi.set(
+                  def.id,
+                  currentPoints.filter((point) => point.kpi === def.id),
+                );
+              }
+              if (!compare) {
+                continue;
+              }
+              const length = daysBetween(group.from, group.to) + 1;
+              const previousTo = shiftDate(group.from, -1);
+              const previousFrom = shiftDate(previousTo, -(length - 1));
+              const previousPoints = store.readPoints({
+                app,
+                kpis: kpiIds,
+                from: previousFrom,
+                to: previousTo,
+                dim: args.breakdown,
+              });
+              for (const def of group.defs) {
+                previousByKpi.set(
+                  def.id,
+                  previousPoints.filter((point) => point.kpi === def.id),
+                );
               }
             }
           }
 
           const results: KpiResult[] = defs.map((def) => {
-            const currentSeries = current.filter((point) => point.kpi === def.id);
-            const series = [...currentSeries].sort((left, right) =>
+            const range = ranges.get(def.id) ?? {
+              from: requested.from,
+              to: requested.to,
+              clampedTo: null,
+            };
+            const current = currentByKpi.get(def.id) ?? [];
+            const previous = previousByKpi.get(def.id) ?? [];
+            const series = [...current].sort((left, right) =>
               left.date.localeCompare(right.date),
             );
-            const previousSeries = previous.filter((point) => point.kpi === def.id);
             const result: KpiResult = {
               def,
-              summary: summarize(def, series, previousSeries),
+              from: range.from,
+              to: range.to,
+              clampedTo: range.clampedTo,
+              summary: summarize(def, series, previous),
               series,
             };
             if (args.breakdown !== undefined) {
-              result.breakdown = summarizeBreakdown(
-                def,
-                args.breakdown,
-                currentSeries,
-                previousSeries,
-              );
+              result.breakdown = summarizeBreakdown(def, args.breakdown, current, previous);
             }
-            if (missing.has(def.id)) {
-              result.message = missingReportMessage(
-                def,
-                app,
-                effectiveFrom,
-                effectiveTo,
-                config.reportsBucket,
-              );
+            if (def.source !== "reporting" && store !== null) {
+              const missing =
+                args.breakdown === undefined
+                  ? current.length === 0
+                  : store.readPoints({
+                      app,
+                      kpis: [def.id],
+                      from: range.from,
+                      to: range.to,
+                    }).length === 0;
+              if (missing) {
+                result.message = missingReportMessage(
+                  def,
+                  app,
+                  range.from,
+                  range.to,
+                  config.reportsBucket,
+                );
+              }
             }
             return result;
           });
 
-          const clampedTo = args.to !== undefined && effectiveTo !== args.to ? effectiveTo : null;
+          const effectiveFrom = results.reduce(
+            (earliest, result) => (result.from < earliest ? result.from : earliest),
+            results[0]?.from ?? requested.from,
+          );
+          const effectiveTo = results.reduce(
+            (latest, result) => (result.to > latest ? result.to : latest),
+            results[0]?.to ?? requested.to,
+          );
+          const clampedValues = new Set(
+            results
+              .map((result) => result.clampedTo)
+              .filter((value): value is string => value !== null),
+          );
+          const allClamped = results.every((result) => result.clampedTo !== null);
+          const clampedTo =
+            allClamped && clampedValues.size === 1 ? [...clampedValues][0] ?? null : null;
+
           const output: Record<string, unknown> = {
             app,
             from: effectiveFrom,
@@ -579,6 +705,9 @@ export function createServer({ config, client, now }: ServerDeps): McpServer {
             freshness: freshnessOutput,
             kpis: results.map((result) => {
               const entry: Record<string, unknown> = {
+                from: result.from,
+                to: result.to,
+                clampedTo: result.clampedTo,
                 summary: result.summary,
                 series: result.series,
               };
@@ -598,13 +727,12 @@ export function createServer({ config, client, now }: ServerDeps): McpServer {
           return textResult(
             renderKpiQueryText(
               app,
-              effectiveFrom,
-              effectiveTo,
+              requested.from,
+              requested.to,
               granularity,
               args.breakdown,
               freshnessOutput,
               results,
-              clampedTo,
             ),
             output,
           );
@@ -634,6 +762,8 @@ export function createServer({ config, client, now }: ServerDeps): McpServer {
           );
         }
         const app = resolveApp(args.app, config.defaultPackage);
+        const { openStore } = await import("./store.js");
+        const { syncReports } = await import("./reports.js");
         const store = openStore(resolveDataDir(config));
         try {
           const result = await syncReports(client, store, {

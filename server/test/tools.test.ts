@@ -10,9 +10,7 @@ import { loadConfig } from "../src/config.js";
 import { FixtureClient } from "../src/http.js";
 import { createServer } from "../src/server.js";
 
-const fixturesDir = fileURLToPath(
-  new URL("../../plugins/play-console-insights/server/fixtures", import.meta.url),
-);
+const fixturesDir = fileURLToPath(new URL("./fixtures", import.meta.url));
 
 type Harness = {
   client: Client;
@@ -63,6 +61,9 @@ type KpiQueryStructured = {
   granularity: string;
   freshness: Record<string, string | null>;
   kpis: Array<{
+    from: string;
+    to: string;
+    clampedTo: string | null;
     summary: {
       kpi: string;
       status: string;
@@ -345,6 +346,38 @@ describe("play-console-insights tools", () => {
       expect(revenueData.kpis[0]?.summary.total).toBeCloseTo(5.25, 10);
       expect(revenueData.kpis[0]?.series[0]?.currency).toBe("USD");
       expect(textOf(revenue)).toContain("5.25 USD");
+    } finally {
+      await close();
+    }
+  });
+
+  it("clamps each KPI to its own freshness instead of the stalest one", async () => {
+    const { client, close } = await harness({ PCI_GCS_BUCKET: "pubsite_prod_rev_demo" });
+    try {
+      await callTool(client, "reports_sync", { app: "com.example.app", months: 3 });
+
+      const result = await callTool(client, "kpi_query", {
+        app: "com.example.app",
+        kpis: ["daily_user_installs", "revenue_net"],
+        to: "2026-12-10",
+      });
+      expect(result.isError).toBeFalsy();
+      const structured = result.structuredContent as KpiQueryStructured;
+      const installs = structured.kpis[0];
+      const revenue = structured.kpis[1];
+      expect(installs?.from).toBe("2026-11-10");
+      expect(installs?.to).toBe("2026-12-07");
+      expect(installs?.clampedTo).toBe("2026-12-07");
+      expect(revenue?.from).toBe("2026-10-13");
+      expect(revenue?.to).toBe("2026-11-09");
+      expect(revenue?.clampedTo).toBe("2026-11-09");
+      expect(installs?.summary.total).toBeGreaterThan(0);
+      expect(revenue?.summary.total).toBeCloseTo(5.25, 10);
+
+      const text = textOf(result);
+      expect(text).toContain("2026-11-13 to 2026-12-10");
+      expect(text).toContain("Clamped to 2026-12-07");
+      expect(text).toContain("Clamped to 2026-11-09");
     } finally {
       await close();
     }

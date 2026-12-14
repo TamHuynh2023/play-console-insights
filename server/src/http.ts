@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { GoogleAuth } from "google-auth-library";
+import { ServiceAccountTokenSource } from "./auth.js";
 import type { Config } from "./config.js";
 
 export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH";
@@ -29,7 +29,7 @@ export class PlayApiError extends Error {
   }
 }
 
-function hintForStatus(status: number): string {
+export function hintForStatus(status: number): string {
   switch (status) {
     case 401:
       return "The key file is invalid or revoked. Run /play-console-insights:setup.";
@@ -79,32 +79,26 @@ function delay(ms: number): Promise<void> {
 }
 
 export class AuthedClient implements GoogleClient {
-  private readonly auth: GoogleAuth;
+  private readonly tokens: ServiceAccountTokenSource;
 
   constructor(keyFile: string) {
-    this.auth = new GoogleAuth({
-      keyFile,
-      scopes: [
-        "https://www.googleapis.com/auth/playdeveloperreporting",
-        "https://www.googleapis.com/auth/androidpublisher",
-        "https://www.googleapis.com/auth/devstorage.read_only",
-      ],
-    });
+    this.tokens = new ServiceAccountTokenSource(keyFile, [
+      "https://www.googleapis.com/auth/playdeveloperreporting",
+      "https://www.googleapis.com/auth/androidpublisher",
+      "https://www.googleapis.com/auth/devstorage.read_only",
+    ]);
   }
 
   private async accessToken(): Promise<string> {
-    let token: string | null | undefined;
     try {
-      token = await this.auth.getAccessToken();
+      return await this.tokens.getToken();
     } catch (error) {
+      if (error instanceof PlayApiError) {
+        throw error;
+      }
       const message = error instanceof Error ? error.message : "Could not obtain an access token.";
       throw new PlayApiError(401, message, hintForStatus(401));
     }
-
-    if (token === null || token === undefined || token === "") {
-      throw new PlayApiError(401, "Could not obtain an access token.", hintForStatus(401));
-    }
-    return token;
   }
 
   async request<T>(req: GoogleRequest): Promise<T> {

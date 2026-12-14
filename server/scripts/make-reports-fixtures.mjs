@@ -6,7 +6,7 @@ import { deflateRawSync } from "node:zlib";
 const scriptsDir = path.dirname(fileURLToPath(import.meta.url));
 const fixturesDir = path.resolve(
   scriptsDir,
-  "../../plugins/play-console-insights/server/fixtures/storage.googleapis.com/pubsite_prod_rev_demo",
+  "../test/fixtures/storage.googleapis.com/pubsite_prod_rev_demo",
 );
 
 function writeText(relativePath, text) {

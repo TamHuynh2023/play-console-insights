@@ -3,9 +3,7 @@ import { describe, expect, it } from "vitest";
 import { loadConfig } from "../src/config.js";
 import { AuthedClient, FixtureClient, PlayApiError, createClient } from "../src/http.js";
 
-const fixturesDir = fileURLToPath(
-  new URL("../../plugins/play-console-insights/server/fixtures", import.meta.url),
-);
+const fixturesDir = fileURLToPath(new URL("./fixtures", import.meta.url));
 
 describe("FixtureClient", () => {
   it("maps a POST with a colon to a double-underscore fixture file", async () => {

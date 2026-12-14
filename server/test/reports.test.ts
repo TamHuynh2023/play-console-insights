@@ -14,9 +14,7 @@ import {
 } from "../src/reports.js";
 import { openStore } from "../src/store.js";
 
-const fixturesDir = fileURLToPath(
-  new URL("../../plugins/play-console-insights/server/fixtures", import.meta.url),
-);
+const fixturesDir = fileURLToPath(new URL("./fixtures", import.meta.url));
 
 function utf16leBom(text: string): Uint8Array {
   const body = new Uint8Array(text.length * 2);
