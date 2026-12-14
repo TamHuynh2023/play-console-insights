@@ -1,0 +1,9 @@
+{
+  "apps": [
+    {
+      "name": "apps/com.example.app",
+      "packageName": "com.example.app",
+      "displayName": "Example App"
+    }
+  ]
+}

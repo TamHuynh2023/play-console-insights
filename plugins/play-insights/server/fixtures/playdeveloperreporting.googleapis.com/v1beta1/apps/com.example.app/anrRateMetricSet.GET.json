@@ -1,0 +1,30 @@
+{
+  "name": "apps/com.example.app/anrRateMetricSet",
+  "freshnessInfo": {
+    "freshnesses": [
+      {
+        "aggregationPeriod": "DAILY",
+        "latestEndTime": {
+          "year": 2026,
+          "month": 12,
+          "day": 12,
+          "timeZone": {
+            "id": "America/Los_Angeles"
+          }
+        }
+      },
+      {
+        "aggregationPeriod": "HOURLY",
+        "latestEndTime": {
+          "year": 2026,
+          "month": 12,
+          "day": 12,
+          "hours": 8,
+          "timeZone": {
+            "id": "UTC"
+          }
+        }
+      }
+    ]
+  }
+}

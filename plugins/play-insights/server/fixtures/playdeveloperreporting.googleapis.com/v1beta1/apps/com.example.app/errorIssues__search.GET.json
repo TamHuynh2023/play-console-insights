@@ -1,0 +1,52 @@
+{
+  "errorIssues": [
+    {
+      "name": "apps/com.example.app/errorIssues/crash-illegalstate-mainactivity",
+      "type": "CRASH",
+      "cause": "java.lang.IllegalStateException",
+      "location": "com.example.app.MainActivity.onCreate",
+      "distinctUsers": "4820",
+      "errorReportCount": "9130",
+      "firstAppVersion": {
+        "versionCode": "1240"
+      },
+      "lastAppVersion": {
+        "versionCode": "1252"
+      },
+      "issueUri": "https://play.google.com/console/developers/app/com.example.app/vitals/errors/crash-illegalstate-mainactivity",
+      "lastErrorReportTime": "2026-12-11T10:00:00Z"
+    },
+    {
+      "name": "apps/com.example.app/errorIssues/crash-nullpointer-syncworker",
+      "type": "CRASH",
+      "cause": "java.lang.NullPointerException",
+      "location": "com.example.app.sync.SyncWorker.run",
+      "distinctUsers": "3210",
+      "errorReportCount": "5802",
+      "firstAppVersion": {
+        "versionCode": "1230"
+      },
+      "lastAppVersion": {
+        "versionCode": "1252"
+      },
+      "issueUri": "https://play.google.com/console/developers/app/com.example.app/vitals/errors/crash-nullpointer-syncworker",
+      "lastErrorReportTime": "2026-12-10T21:00:00Z"
+    },
+    {
+      "name": "apps/com.example.app/errorIssues/anr-input-dispatch-feedfragment",
+      "type": "APPLICATION_NOT_RESPONDING",
+      "cause": "Input dispatching timed out",
+      "location": "com.example.app.ui.FeedFragment.onResume",
+      "distinctUsers": "2140",
+      "errorReportCount": "2675",
+      "firstAppVersion": {
+        "versionCode": "1210"
+      },
+      "lastAppVersion": {
+        "versionCode": "1252"
+      },
+      "issueUri": "https://play.google.com/console/developers/app/com.example.app/vitals/errors/anr-input-dispatch-feedfragment",
+      "lastErrorReportTime": "2026-12-11T08:00:00Z"
+    }
+  ]
+}

@@ -1,0 +1,1828 @@
+{
+  "rows": [
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 10,
+        "day": 16,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0082"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0113"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "118000"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 10,
+        "day": 17,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0083"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0115"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "121537"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 10,
+        "day": 18,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0083"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0116"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "125074"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 10,
+        "day": 19,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0084"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0118"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "128611"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 10,
+        "day": 20,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0085"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.012"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "132148"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 10,
+        "day": 21,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0086"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0117"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "135685"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 10,
+        "day": 22,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0086"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0118"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "139222"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 10,
+        "day": 23,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0087"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.012"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "118259"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 10,
+        "day": 24,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0088"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0122"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "121796"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 10,
+        "day": 25,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0088"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0123"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "125333"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 10,
+        "day": 26,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0089"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.012"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "128870"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 10,
+        "day": 27,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.009"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0122"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "132407"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 10,
+        "day": 28,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.009"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0123"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "135944"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 10,
+        "day": 29,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0091"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0125"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "139481"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 10,
+        "day": 30,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0092"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0127"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "118518"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 10,
+        "day": 31,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0093"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0124"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "122055"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 11,
+        "day": 1,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0093"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0125"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "125592"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 11,
+        "day": 2,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0094"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0127"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "129129"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 11,
+        "day": 3,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0095"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0129"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "132666"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 11,
+        "day": 4,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0095"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.013"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "136203"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 11,
+        "day": 5,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0096"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0127"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "139740"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 11,
+        "day": 6,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0097"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0129"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "118777"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 11,
+        "day": 7,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0097"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.013"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "122314"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 11,
+        "day": 8,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0098"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0132"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "125851"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 11,
+        "day": 9,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0099"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0134"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "129388"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 11,
+        "day": 10,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.01"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0131"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "132925"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 11,
+        "day": 11,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.01"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0132"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "136462"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 11,
+        "day": 12,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0101"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0134"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "139999"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 11,
+        "day": 13,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0102"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0136"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "119036"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 11,
+        "day": 14,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0102"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0137"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "122573"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 11,
+        "day": 15,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0103"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0134"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "126110"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 11,
+        "day": 16,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0104"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0136"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "129647"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 11,
+        "day": 17,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0104"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0137"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "133184"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 11,
+        "day": 18,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0105"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0139"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "136721"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 11,
+        "day": 19,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0106"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0141"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "140258"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 11,
+        "day": 20,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0107"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0138"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "119295"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 11,
+        "day": 21,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0107"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0139"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "122832"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 11,
+        "day": 22,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0108"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0141"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "126369"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 11,
+        "day": 23,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0109"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0143"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "129906"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 11,
+        "day": 24,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0109"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0144"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "133443"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 11,
+        "day": 25,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.011"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0141"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "136980"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 11,
+        "day": 26,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0111"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0143"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "140517"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 11,
+        "day": 27,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0111"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0144"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "119554"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 11,
+        "day": 28,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0112"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0146"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "123091"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 11,
+        "day": 29,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0113"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0148"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "126628"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 11,
+        "day": 30,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0114"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0145"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "130165"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 12,
+        "day": 1,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0114"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0146"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "133702"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 12,
+        "day": 2,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0115"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0148"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "137239"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 12,
+        "day": 3,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0116"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.015"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "140776"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 12,
+        "day": 4,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0116"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0151"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "119813"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 12,
+        "day": 5,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0116"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0147"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "123350"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 12,
+        "day": 6,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0118"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.015"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "126887"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 12,
+        "day": 7,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0120"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0153"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "130424"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 12,
+        "day": 8,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0121"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0155"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "133961"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 12,
+        "day": 9,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0119"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0154"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "137498"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 12,
+        "day": 10,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0122"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0153"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "141035"
+          }
+        }
+      ]
+    },
+    {
+      "aggregationPeriod": "DAILY",
+      "startTime": {
+        "year": 2026,
+        "month": 12,
+        "day": 11,
+        "timeZone": {
+          "id": "America/Los_Angeles"
+        }
+      },
+      "dimensions": [],
+      "metrics": [
+        {
+          "metric": "userPerceivedCrashRate",
+          "decimalValue": {
+            "value": "0.0124"
+          }
+        },
+        {
+          "metric": "crashRate",
+          "decimalValue": {
+            "value": "0.0156"
+          }
+        },
+        {
+          "metric": "distinctUsers",
+          "decimalValue": {
+            "value": "120072"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+{
+  "anomalies": [
+    {
+      "name": "apps/com.example.app/anomalies/crash-rate-2026-12-09",
+      "metricSet": "crashRateMetricSet",
+      "timelineSpec": {
+        "aggregationPeriod": "DAILY",
+        "startTime": {
+          "year": 2026,
+          "month": 12,
+          "day": 9,
+          "timeZone": {
+            "id": "America/Los_Angeles"
+          }
+        },
+        "endTime": {
+          "year": 2026,
+          "month": 12,
+          "day": 12,
+          "timeZone": {
+            "id": "America/Los_Angeles"
+          }
+        }
+      },
+      "dimensions": [
+        {
+          "dimension": "countryCode",
+          "stringValue": "US",
+          "valueLabel": "United States"
+        }
+      ],
+      "metric": {
+        "metric": "userPerceivedCrashRate",
+        "decimalValue": {
+          "value": "0.0122"
+        }
+      }
+    }
+  ]
+}
