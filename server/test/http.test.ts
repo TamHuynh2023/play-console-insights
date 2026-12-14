@@ -4,7 +4,7 @@ import { loadConfig } from "../src/config.js";
 import { AuthedClient, FixtureClient, PlayApiError, createClient } from "../src/http.js";
 
 const fixturesDir = fileURLToPath(
-  new URL("../../plugins/play-insights/server/fixtures", import.meta.url),
+  new URL("../../plugins/play-console-insights/server/fixtures", import.meta.url),
 );
 
 describe("FixtureClient", () => {
@@ -49,10 +49,10 @@ describe("FixtureClient", () => {
 
 describe("createClient", () => {
   it("prefers fixtures, then a key file, then gives a 401 hint", async () => {
-    const fromFixtures = createClient(loadConfig({ PLAY_INSIGHTS_FIXTURES: fixturesDir }));
+    const fromFixtures = createClient(loadConfig({ PCI_FIXTURES: fixturesDir }));
     expect(fromFixtures).toBeInstanceOf(FixtureClient);
 
-    const fromKey = createClient(loadConfig({ PLAY_INSIGHTS_KEY_FILE: "/keys/key.json" }));
+    const fromKey = createClient(loadConfig({ PCI_KEY_FILE: "/keys/key.json" }));
     expect(fromKey).toBeInstanceOf(AuthedClient);
 
     const unconfigured = createClient(loadConfig({}));
@@ -60,7 +60,7 @@ describe("createClient", () => {
       unconfigured.request({ method: "GET", url: "https://example.test/" }),
     ).rejects.toMatchObject({
       status: 401,
-      hint: "No service account key configured. Run /play-insights:setup.",
+      hint: "No service account key configured. Run /play-console-insights:setup.",
     });
   });
 });

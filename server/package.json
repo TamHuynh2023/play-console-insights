@@ -1,5 +1,5 @@
 {
-  "name": "play-insights-server",
+  "name": "play-console-insights-server",
   "version": "0.1.0",
   "private": true,
   "type": "module",

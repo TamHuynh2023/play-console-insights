@@ -8,7 +8,7 @@ import { FixtureClient } from "../src/http.js";
 import { createServer } from "../src/server.js";
 
 const fixturesDir = fileURLToPath(
-  new URL("../../plugins/play-insights/server/fixtures", import.meta.url),
+  new URL("../../plugins/play-console-insights/server/fixtures", import.meta.url),
 );
 
 type Harness = {
@@ -17,7 +17,7 @@ type Harness = {
 };
 
 async function harness(env: Record<string, string> = {}): Promise<Harness> {
-  const config = loadConfig({ PLAY_INSIGHTS_FIXTURES: fixturesDir, ...env });
+  const config = loadConfig({ PCI_FIXTURES: fixturesDir, ...env });
   const server = createServer({
     config,
     client: new FixtureClient(fixturesDir),
@@ -25,7 +25,7 @@ async function harness(env: Record<string, string> = {}): Promise<Harness> {
   });
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await server.connect(serverTransport);
-  const client = new Client({ name: "play-insights-test", version: "1.0.0" });
+  const client = new Client({ name: "play-console-insights-test", version: "1.0.0" });
   await client.connect(clientTransport);
   return {
     client,
@@ -67,7 +67,7 @@ type KpiQueryStructured = {
   }>;
 };
 
-describe("play-insights tools", () => {
+describe("play-console-insights tools", () => {
   it("registers every tool as read-only and open-world", async () => {
     const { client, close } = await harness();
     try {

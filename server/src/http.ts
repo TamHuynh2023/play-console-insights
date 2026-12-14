@@ -31,7 +31,7 @@ export class PlayApiError extends Error {
 function hintForStatus(status: number): string {
   switch (status) {
     case 401:
-      return "The key file is invalid or revoked. Run /play-insights:setup.";
+      return "The key file is invalid or revoked. Run /play-console-insights:setup.";
     case 403:
       return "This service account has no access to the app in Play Console (Users and permissions), or the API is not enabled in the Google Cloud project.";
     case 404:
@@ -175,7 +175,7 @@ class UnconfiguredClient implements GoogleClient {
     throw new PlayApiError(
       401,
       "No service account key configured.",
-      "No service account key configured. Run /play-insights:setup.",
+      "No service account key configured. Run /play-console-insights:setup.",
     );
   }
 }

@@ -237,7 +237,7 @@ function renderKpiQueryText(
 }
 
 export function createServer({ config, client, now }: ServerDeps): McpServer {
-  const server = new McpServer({ name: "play-insights", version: "0.1.0" });
+  const server = new McpServer({ name: "play-console-insights", version: "0.1.0" });
   const clock = typeof now === "function" ? now : () => now ?? new Date();
 
   server.registerTool(
@@ -324,7 +324,7 @@ export function createServer({ config, client, now }: ServerDeps): McpServer {
         const app = resolveApp(args.app, config.defaultPackage);
         if (app === null) {
           return errorResult(
-            "No app given. Pass app or set the default package (PLAY_INSIGHTS_DEFAULT_PACKAGE).",
+            "No app given. Pass app or set the default package (PCI_DEFAULT_PACKAGE).",
           );
         }
 
@@ -499,7 +499,7 @@ export function createServer({ config, client, now }: ServerDeps): McpServer {
         const app = resolveApp(args.app, config.defaultPackage);
         if (app === null) {
           return errorResult(
-            "No app given. Pass app or set the default package (PLAY_INSIGHTS_DEFAULT_PACKAGE).",
+            "No app given. Pass app or set the default package (PCI_DEFAULT_PACKAGE).",
           );
         }
         const today = toDateString(clock());
@@ -551,7 +551,7 @@ export function createServer({ config, client, now }: ServerDeps): McpServer {
         const app = resolveApp(args.app, config.defaultPackage);
         if (app === null) {
           return errorResult(
-            "No app given. Pass app or set the default package (PLAY_INSIGHTS_DEFAULT_PACKAGE).",
+            "No app given. Pass app or set the default package (PCI_DEFAULT_PACKAGE).",
           );
         }
         const to = args.to ?? toDateString(clock());

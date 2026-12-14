@@ -1,11 +1,14 @@
 {
-  "name": "play-insights",
-  "displayName": "Play Insights",
+  "name": "play-console-insights",
+  "displayName": "Play Console Insights (unofficial)",
   "version": "0.1.0",
-  "description": "Track your Google Play apps from Claude Code: Android vitals, installs, ratings, revenue, reviews and releases, with daily briefs, KPI reports and rollout alerts. Not affiliated with Google.",
+  "description": "Track your Google Play apps from Claude: Android vitals, installs, ratings, revenue, reviews and releases, with daily briefs, KPI reports and rollout alerts. Unofficial. Not affiliated with Google.",
   "author": {
-    "name": "play-insights contributors"
+    "name": "TamHuynh2023",
+    "url": "https://github.com/TamHuynh2023"
   },
+  "homepage": "https://github.com/TamHuynh2023/play-console-insights",
+  "repository": "https://github.com/TamHuynh2023/play-console-insights",
   "license": "MIT",
   "keywords": ["google-play", "android", "vitals", "kpi", "analytics", "releases", "reviews"],
   "network": {
@@ -17,14 +20,14 @@
     ]
   },
   "mcpServers": {
-    "play-insights": {
+    "play-console-insights": {
       "command": "node",
       "args": ["${CLAUDE_PLUGIN_ROOT}/server/dist/index.js"],
       "env": {
-        "PLAY_INSIGHTS_KEY_FILE": "${user_config.service_account_key}",
-        "PLAY_INSIGHTS_GCS_BUCKET": "${user_config.reports_bucket}",
-        "PLAY_INSIGHTS_DEFAULT_PACKAGE": "${user_config.default_package}",
-        "PLAY_INSIGHTS_ENABLE_WRITES": "${user_config.enable_write_tools}"
+        "PCI_KEY_FILE": "${user_config.service_account_key}",
+        "PCI_GCS_BUCKET": "${user_config.reports_bucket}",
+        "PCI_DEFAULT_PACKAGE": "${user_config.default_package}",
+        "PCI_ENABLE_WRITES": "${user_config.enable_write_tools}"
       }
     }
   },

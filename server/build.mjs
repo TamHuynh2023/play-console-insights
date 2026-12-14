@@ -6,7 +6,7 @@ const root = path.dirname(fileURLToPath(import.meta.url));
 
 await build({
   entryPoints: [path.join(root, "src/index.ts")],
-  outfile: path.join(root, "../plugins/play-insights/server/dist/index.js"),
+  outfile: path.join(root, "../plugins/play-console-insights/server/dist/index.js"),
   bundle: true,
   platform: "node",
   format: "esm",

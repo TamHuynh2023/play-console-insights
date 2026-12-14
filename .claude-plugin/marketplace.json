@@ -1,14 +1,15 @@
 {
-  "name": "play-insights",
+  "name": "play-console-insights",
   "owner": {
-    "name": "play-insights contributors"
+    "name": "TamHuynh2023",
+    "url": "https://github.com/TamHuynh2023"
   },
-  "description": "Google Play app monitoring for Claude Code: vitals, KPIs, reviews and releases.",
+  "description": "Unofficial Google Play app monitoring for Claude: vitals, KPIs, reviews and releases.",
   "plugins": [
     {
-      "name": "play-insights",
-      "source": "./plugins/play-insights",
-      "description": "Track your Google Play apps from Claude Code: Android vitals, installs, ratings, revenue, reviews and releases, with daily briefs, KPI reports and rollout alerts. Not affiliated with Google."
+      "name": "play-console-insights",
+      "source": "./plugins/play-console-insights",
+      "description": "Track your Google Play apps from Claude: Android vitals, installs, ratings, revenue, reviews and releases, with daily briefs, KPI reports and rollout alerts. Unofficial. Not affiliated with Google."
     }
   ]
 }

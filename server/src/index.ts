@@ -8,7 +8,7 @@ async function main(): Promise<void> {
   const client = createClient(config);
   const server = createServer({ config, client });
   await server.connect(new StdioServerTransport());
-  console.error("play-insights MCP server ready on stdio");
+  console.error("play-console-insights MCP server ready on stdio");
 }
 
 main().catch((error: unknown) => {
