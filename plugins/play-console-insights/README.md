@@ -54,7 +54,7 @@ Run `/play-console-insights:setup` and Claude walks you through it. In short:
 
 | Setting | Required | Purpose |
 | --- | --- | --- |
-| Service account key file | Yes | Path to the JSON key. The file stays on your machine. |
+| Service account key file | Yes, to see any data | Path to the JSON key. The file stays on your machine. Until it's set, every tool answers with the setup steps. |
 | Reports bucket | No | Needed for installs, ratings history, store traffic and revenue |
 | Default app package | No | Used when you don't name an app |
 | Enable write actions | No, off by default | Allow review replies and rollout changes |

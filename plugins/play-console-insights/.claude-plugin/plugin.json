@@ -36,8 +36,8 @@
     "service_account_key": {
       "type": "file",
       "title": "Service account key file",
-      "description": "Path to the JSON key of a Google Cloud service account that has access to your app in Play Console. The file stays on your machine.",
-      "required": true
+      "description": "Path to the JSON key of a Google Cloud service account that has access to your app in Play Console. The file stays on your machine. Run /play-console-insights:setup for a walkthrough.",
+      "default": ""
     },
     "reports_bucket": {
       "type": "string",
