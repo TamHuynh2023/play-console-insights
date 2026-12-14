@@ -1,0 +1,14 @@
+{
+  "name": "play-insights",
+  "owner": {
+    "name": "play-insights contributors"
+  },
+  "description": "Google Play app monitoring for Claude Code: vitals, KPIs, reviews and releases.",
+  "plugins": [
+    {
+      "name": "play-insights",
+      "source": "./plugins/play-insights",
+      "description": "Track your Google Play apps from Claude Code: Android vitals, installs, ratings, revenue, reviews and releases, with daily briefs, KPI reports and rollout alerts. Not affiliated with Google."
+    }
+  ]
+}

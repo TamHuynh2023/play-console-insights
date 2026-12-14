@@ -1,0 +1,57 @@
+{
+  "name": "play-insights",
+  "displayName": "Play Insights",
+  "version": "0.1.0",
+  "description": "Track your Google Play apps from Claude Code: Android vitals, installs, ratings, revenue, reviews and releases, with daily briefs, KPI reports and rollout alerts. Not affiliated with Google.",
+  "author": {
+    "name": "play-insights contributors"
+  },
+  "license": "MIT",
+  "keywords": ["google-play", "android", "vitals", "kpi", "analytics", "releases", "reviews"],
+  "network": {
+    "hosts": [
+      "oauth2.googleapis.com",
+      "androidpublisher.googleapis.com",
+      "playdeveloperreporting.googleapis.com",
+      "storage.googleapis.com"
+    ]
+  },
+  "mcpServers": {
+    "play-insights": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/server/dist/index.js"],
+      "env": {
+        "PLAY_INSIGHTS_KEY_FILE": "${user_config.service_account_key}",
+        "PLAY_INSIGHTS_GCS_BUCKET": "${user_config.reports_bucket}",
+        "PLAY_INSIGHTS_DEFAULT_PACKAGE": "${user_config.default_package}",
+        "PLAY_INSIGHTS_ENABLE_WRITES": "${user_config.enable_write_tools}"
+      }
+    }
+  },
+  "userConfig": {
+    "service_account_key": {
+      "type": "file",
+      "title": "Service account key file",
+      "description": "Path to the JSON key of a Google Cloud service account that has access to your app in Play Console. The file stays on your machine.",
+      "required": true
+    },
+    "reports_bucket": {
+      "type": "string",
+      "title": "Reports bucket",
+      "description": "Cloud Storage bucket of your Play Console monthly reports, such as pubsite_prod_rev_0123456789. Needed for installs, ratings and revenue. Leave empty to use vitals, reviews and releases only.",
+      "default": ""
+    },
+    "default_package": {
+      "type": "string",
+      "title": "Default app package",
+      "description": "Package name used when you don't name an app, such as com.example.app.",
+      "default": ""
+    },
+    "enable_write_tools": {
+      "type": "boolean",
+      "title": "Enable write actions",
+      "description": "Allow replying to reviews and changing releases and rollouts. Each action still asks for your confirmation.",
+      "default": false
+    }
+  }
+}
